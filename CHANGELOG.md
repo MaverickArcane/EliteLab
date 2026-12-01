@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Keep live updates running through malformed journal records and temporary
+  journal-file access failures. Resume without replaying older sessions, keep
+  snapshot updates flowing, and drain final events before switching journals.
+
 - Group Rhino deposits by system/body/PML, retaining individual directions,
   confirmation and depletion reports. Capture additional deposits into a group;
   record circuit rig totals separately from per-deposit observations and show

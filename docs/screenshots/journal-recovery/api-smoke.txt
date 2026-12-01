@@ -1,0 +1,5 @@
+LOCAL API SMOKE: synthetic journals, isolated server, offline providers
+PASS startup with malformed record: {"ready": true, "cmdr": "FixturePilot"}
+PASS snapshot updates while journal missing: {"credits": 12000}
+PASS journal recovery and rotation, each event delivered once: {"SmokeInitial": 1, "SmokeLatest": 1, "SmokeMiddle": 1, "SmokeRecovered": 1}
+PASS all API smoke assertions

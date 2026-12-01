@@ -24,8 +24,14 @@ SNAPSHOT_FILES = ["Status", "Cargo", "Market", "ModulesInfo", "ShipLocker", "Bac
 
 def journal_files(newest_first=False):
     files = glob.glob(os.path.join(config.JOURNAL_DIR, "Journal.*.log"))
-    files.sort(key=os.path.getmtime, reverse=newest_first)
-    return files
+    dated = []
+    for fp in files:
+        try:
+            dated.append((os.path.getmtime(fp), fp))
+        except OSError:
+            continue
+    dated.sort(key=lambda item: item[0], reverse=newest_first)
+    return [fp for _, fp in dated]
 
 
 class JournalWatcher(threading.Thread):
@@ -36,25 +42,36 @@ class JournalWatcher(threading.Thread):
         self._file = None
         self._offset = 0
         self._snap_mtime = {}
+        # Retired journals: paths we must never switch back to. Filled by
+        # replay (older discovered files, incl. outside RECENT_JOURNALS) and
+        # by _tick when a newer journal supersedes the active one.
+        self._retired = set()
         self.replayed = 0
 
     # -- replay ------------------------------------------------------------
     def replay(self):
-        files = journal_files()[-config.RECENT_JOURNALS:]
+        files = journal_files()
+        recent = files[-config.RECENT_JOURNALS:]
+        # Older files outside the replay window are retired too, so recovery
+        # cannot accidentally treat them as new. Explicit replay resets the set.
+        self._retired = set(files[:-1])
         n = 0
-        for fp in files:
-            events, offset = self._read_lines(fp, 0)
+        for fp in recent:
+            try:
+                events, offset = self._read_lines(fp, 0)
+            except OSError:
+                events, offset = [], 0
             for ev in events:
                 ev["_replay"] = True
                 self.bus.emit("journal." + ev.get("event", "Unknown"), ev)
                 n += 1
-        if files:
-            self._file = files[-1]
+        if recent:
+            self._file = recent[-1]
             self._offset = offset
         self.replayed = n
         self._check_snapshots(force=True)
         self.bus.emit("journal.replay.done", n)
-        log.info("replayed %d events from %d journal files", n, len(files))
+        log.info("replayed %d events from %d journal files", n, len(recent))
 
     # -- tail --------------------------------------------------------------
     def run(self):
@@ -71,27 +88,51 @@ class JournalWatcher(threading.Thread):
 
     def _tick(self):
         files = journal_files()
-        newest = files[-1] if files else None
-        if newest and newest != self._file:
-            self._file, self._offset = newest, 0
-        if self._file:
+        # A missing active journal must not reactivate previously seen older files.
+        candidates = [fp for fp in files if fp not in self._retired]
+        if self._file in candidates:
+            active = candidates.index(self._file)
+            self._retired.update(candidates[:active])
+            candidates = candidates[active + 1:]
+        try:
+            if self._file and not self._tail_current():
+                return
+            # Catch up through every new journal, preserving event order. A
+            # temporary read failure leaves that journal active for the next poll.
+            for path in candidates:
+                if self._file:
+                    self._retired.add(self._file)
+                self._file, self._offset = path, 0
+                if not self._tail_current():
+                    break
+        finally:
+            self._check_snapshots()
+
+    def _tail_current(self):
+        """Drain complete lines; return False when access should be retried."""
+        try:
             size = os.path.getsize(self._file)
-            if size < self._offset:          # truncated/rotated
-                self._offset = 0
-            if size > self._offset:
-                events, self._offset = self._read_lines(self._file, self._offset)
-                for ev in events:
-                    self.bus.emit("journal." + ev.get("event", "Unknown"), ev)
-        self._check_snapshots()
+            offset = 0 if size < self._offset else self._offset
+            if size > offset:
+                events, offset = self._read_lines(self._file, offset)
+            else:
+                events = []
+        except FileNotFoundError:
+            # A removed journal must not block a genuinely new one. Keep the
+            # position if no replacement exists, so the same path can recover.
+            return True
+        except OSError:
+            return False
+        self._offset = offset
+        for ev in events:
+            self.bus.emit("journal." + ev.get("event", "Unknown"), ev)
+        return True
 
     def _read_lines(self, fp, offset):
         out = []
-        try:
-            with open(fp, "rb") as f:
-                f.seek(offset)
-                data = f.read()
-        except OSError:
-            return out, offset
+        with open(fp, "rb") as f:
+            f.seek(offset)
+            data = f.read()
         # Only consume complete lines; the game may be mid-write on the last one.
         end = data.rfind(b"\n")
         if end < 0:
@@ -101,9 +142,16 @@ class JournalWatcher(threading.Thread):
             if not line:
                 continue
             try:
-                out.append(json.loads(line.decode("utf-8", "replace")))
+                obj = json.loads(line.decode("utf-8", "replace"))
             except Exception:
                 continue
+            if not isinstance(obj, dict):
+                continue
+            if "event" in obj:
+                name = obj["event"]
+                if not isinstance(name, str) or not name:
+                    continue
+            out.append(obj)
         return out, offset + end + 1
 
     def _check_snapshots(self, force=False):

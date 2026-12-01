@@ -152,11 +152,13 @@ Constants: `STARPORT_TYPES` (Coriolis, Orbis, Ocellus, Asteroid base, Planetary 
 
 ## elitelab/core/watcher.py
 
-- `journal_files(newest_first=False)`: `Journal.*.log` sorted by mtime.
+- `journal_files(newest_first=False)`: `Journal.*.log` sorted by mtime; skips paths whose stat fails during discovery.
 - `JournalWatcher(bus)` thread:
-  - `replay()`: reads the last `RECENT_JOURNALS` files fully, emits each event with `_replay=True`, records the newest file and its size as the tail position, forces a snapshot-file pass, then emits `journal.replay.done`.
+  - `replay()`: reads complete records from the last `RECENT_JOURNALS` files, emits each valid event with `_replay=True`, records the newest file and its consumed offset, retires older discovered paths, forces a snapshot-file pass, then emits `journal.replay.done`.
   - `run()`: `replay()` then loop `_tick()` every `POLL_SECONDS`.
-  - `_tick()`: if a newer journal file appeared, switch to it at offset 0; if the file shrank, reset to 0; read new complete lines only (`_read_lines` stops at the last newline so a half-written line is retried next tick); then `_check_snapshots()`.
+  - `_tick()`: drains the active journal and then each newly discovered journal in order. Retired paths cannot reactivate. Temporary access errors delay advancing to the next journal; snapshot polling still runs.
+  - `_tail_current()`: resets the offset on truncation, emits complete unread events, and retains the position on an access error. Missing files permit advancing to a new journal; other filesystem errors retry on the next tick.
+  - `_read_lines(fp, offset)`: returns valid JSON object records and the consumed offset, stopping at the last newline so a half-written line is retried. Skips malformed records and invalid event names; propagates filesystem errors to the caller.
   - `_check_snapshots(force=False)`: for each name in `SNAPSHOT_FILES`, compare mtime; on change parse JSON and emit `journal.file.<Name>`. A parse failure (mid-write) clears the stored mtime so it is retried.
 
 ## elitelab/core/__init__.py
