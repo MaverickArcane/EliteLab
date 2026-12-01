@@ -72,6 +72,16 @@ game journal --watcher--> bus: journal.<Event>, journal.file.<Name>
 3. **Store** changes fan out two ways: `state.<ns>.<key>` on the bus (other modules react; the loop module recomputes when `state.journal.cargo` changes) and the SSE stream (browser cards re-render).
 4. **Routes** registered with a `tool` name appear in `/api/schema`; the MCP server turns that list into tools. There is one source of truth for "what can an AI do here".
 
+The watcher consumes only complete, newline-terminated JSON object records. It
+skips malformed records and invalid event names while preserving the next valid
+event; a missing event key retains the `Unknown` fallback. Before switching to a
+new journal, it drains complete lines from the previous one. Temporary journal
+access failures preserve the read position and do not block snapshot polling.
+New journals discovered between polls are consumed in order; a temporary read
+failure delays advancing to the next journal until the current one can be read.
+Previously seen older journals are retired for the watcher's lifetime so losing
+the active file cannot replay an old session into live state.
+
 ## Dependency rules
 
 - A module declares `requires` (namespaces it reads) and `provides` (namespaces it writes) in `module.json`. The loader topologically sorts and refuses to start on a missing or circular dependency.

@@ -1,0 +1,41 @@
+Journal recovery review and validation
+
+Scope: the complete journal-watcher recovery change against development
+50a66205e3e1016ec20fe9a6a75f5ee3ff91fb3d.
+
+Findings fixed before opening the PR:
+1. High: a read error while draining the old journal was treated as success,
+   permanently retiring unread events. Retain the current journal and retry;
+   keep snapshot polling active while waiting.
+2. High: selecting only the newest journal discarded intermediate journals
+   created between polls. Consume newly discovered journals in order.
+3. Medium: the rotation drain bypassed truncation handling, seeking beyond the
+   end of a shortened old journal. Use the same tail helper for normal reads
+   and rotation, including resetting the offset after truncation.
+
+All three findings were reproduced as failing tests before the fixes.
+findings-before.txt retains that output. focused-tests.txt contains the passing
+18-test watcher run, including the three new regression tests.
+
+Validation: local Linux, Python 3.14.4, synthetic journals and offline providers.
+Ran 904 tests in 105.289s
+OK (skipped=1)
+The skipped test requires the Windows batch launcher. No real-game validation
+or Windows/macOS runtime validation was performed in this local run.
+api-smoke.txt is actual output from an isolated running EliteLab HTTP server.
+It verifies startup after malformed input, snapshot delivery while a journal
+is missing, and exactly-once delivery of fixture events after recovery/rotation.
+
+Reproduce from the repository root:
+  python3 -m unittest discover -s tests -p 'test_watcher*.py' -v
+  python3 -m unittest discover -s tests -v
+  python3 docs/screenshots/journal-recovery/api_smoke.py
+
+Evidence:
+  validation.png: browser screenshot of the captured CLI/API output.
+  focused-tests.txt: full focused test output.
+  full-tests.txt.gz: full suite output, compressed; personal paths redacted.
+  api-smoke.txt and api_smoke.py: API smoke output and its executable source.
+  findings-before.txt: failing tests from the review, with personal paths redacted.
+
+No known blocking findings remain in the reviewed change.

@@ -1,0 +1,23 @@
+test_reads_each_journal_created_between_polls (test_watcher_lifecycle.WatcherLifecycleTests.test_reads_each_journal_created_between_polls) ... ok
+test_rotation_continues_when_old_file_was_removed (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_continues_when_old_file_was_removed) ... ok
+test_rotation_drains_old_file_before_new_events (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_drains_old_file_before_new_events) ... ok
+test_rotation_drains_truncated_old_journal (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_drains_truncated_old_journal) ... ok
+test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live) ... ok
+test_stopped_watcher_can_be_joined_and_inspected (test_watcher_lifecycle.WatcherLifecycleTests.test_stopped_watcher_can_be_joined_and_inspected) ... ok
+test_getmtime_failure_with_older_journal_present_does_not_reactivate (test_watcher_resilience.WatcherResilienceTests.test_getmtime_failure_with_older_journal_present_does_not_reactivate) ... ok
+test_getsize_permission_error_still_delivers_snapshots_and_recovers (test_watcher_resilience.WatcherResilienceTests.test_getsize_permission_error_still_delivers_snapshots_and_recovers) ... ok
+test_journal_files_does_not_swallow_unrelated_errors (test_watcher_resilience.WatcherResilienceTests.test_journal_files_does_not_swallow_unrelated_errors) ... ok
+test_journal_files_skips_stat_race (test_watcher_resilience.WatcherResilienceTests.test_journal_files_skips_stat_race) ... ok
+test_live_batch_skips_malformed_and_nonobject_records (test_watcher_resilience.WatcherResilienceTests.test_live_batch_skips_malformed_and_nonobject_records) ... ok
+test_missing_active_journal_does_not_reactivate_older_journal (test_watcher_resilience.WatcherResilienceTests.test_missing_active_journal_does_not_reactivate_older_journal) ... ok
+test_missing_journal_snapshot_delivery_and_recovery (test_watcher_resilience.WatcherResilienceTests.test_missing_journal_snapshot_delivery_and_recovery) ... ok
+test_older_journal_discovered_after_replay_does_not_reactivate (test_watcher_resilience.WatcherResilienceTests.test_older_journal_discovered_after_replay_does_not_reactivate) ... ok
+test_partial_valid_line_completed_later (test_watcher_resilience.WatcherResilienceTests.test_partial_valid_line_completed_later) ... ok
+test_replay_skips_malformed_and_nonobject_records (test_watcher_resilience.WatcherResilienceTests.test_replay_skips_malformed_and_nonobject_records) ... ok
+test_rotation_to_new_journal_while_active_absent_does_not_reactivate_retired (test_watcher_resilience.WatcherResilienceTests.test_rotation_to_new_journal_while_active_absent_does_not_reactivate_retired) ... ok
+test_truncation_resets_offset (test_watcher_resilience.WatcherResilienceTests.test_truncation_resets_offset) ... ok
+
+----------------------------------------------------------------------
+Ran 18 tests in 0.007s
+
+OK

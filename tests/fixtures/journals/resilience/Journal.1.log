@@ -1,0 +1,13 @@
+{"event":"Valid1"}
+not json
+null
+123
+true
+"string"
+[1,2,3]
+{"event":null}
+{"event":[1]}
+{"event":123}
+{"event":""}
+{"noevent":true}
+{"event":"Valid2"}

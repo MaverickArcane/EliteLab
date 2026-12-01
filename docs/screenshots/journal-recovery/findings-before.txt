@@ -1,0 +1,76 @@
+test_reads_each_journal_created_between_polls (test_watcher_lifecycle.WatcherLifecycleTests.test_reads_each_journal_created_between_polls) ... FAIL
+test_rotation_continues_when_old_file_was_removed (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_continues_when_old_file_was_removed) ... ok
+test_rotation_drains_old_file_before_new_events (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_drains_old_file_before_new_events) ... ok
+test_rotation_drains_truncated_old_journal (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_drains_truncated_old_journal) ... FAIL
+test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live) ... FAIL
+test_stopped_watcher_can_be_joined_and_inspected (test_watcher_lifecycle.WatcherLifecycleTests.test_stopped_watcher_can_be_joined_and_inspected) ... ok
+
+======================================================================
+FAIL: test_reads_each_journal_created_between_polls (test_watcher_lifecycle.WatcherLifecycleTests.test_reads_each_journal_created_between_polls)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tests/test_watcher_lifecycle.py", line 63, in test_reads_each_journal_created_between_polls
+    self.assertEqual(seen, ['journal.Middle', 'journal.Newest'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['journal.Newest'] != ['journal.Middle', 'journal.Newest']
+
+First differing element 0:
+'journal.Newest'
+'journal.Middle'
+
+Second list contains 1 additional elements.
+First extra element 1:
+'journal.Newest'
+
+- ['journal.Newest']
++ ['journal.Middle', 'journal.Newest']
+
+======================================================================
+FAIL: test_rotation_drains_truncated_old_journal (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_drains_truncated_old_journal)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tests/test_watcher_lifecycle.py", line 82, in test_rotation_drains_truncated_old_journal
+    self.assertEqual(seen, ['journal.LastOld', 'journal.FirstNew'])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: ['journal.FirstNew'] != ['journal.LastOld', 'journal.FirstNew']
+
+First differing element 0:
+'journal.FirstNew'
+'journal.LastOld'
+
+Second list contains 1 additional elements.
+First extra element 1:
+'journal.FirstNew'
+
+- ['journal.FirstNew']
++ ['journal.LastOld', 'journal.FirstNew']
+
+======================================================================
+FAIL: test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live (test_watcher_lifecycle.WatcherLifecycleTests.test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "<checkout>/tests/test_watcher_lifecycle.py", line 40, in test_rotation_waits_for_unreadable_tail_and_keeps_snapshots_live
+    self.assertEqual(seen, [('journal.file.Status', {'Flags': 42})])
+    ~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: Lists differ: [('journal.FirstNew', {'event': 'FirstNew'}), ('jour[28 chars]42})] != [('journal.file.Status', {'Flags': 42})]
+
+First differing element 0:
+('journal.FirstNew', {'event': 'FirstNew'})
+('journal.file.Status', {'Flags': 42})
+
+First list contains 1 additional elements.
+First extra element 1:
+('journal.file.Status', {'Flags': 42})
+
+- [('journal.FirstNew', {'event': 'FirstNew'}),
+-  ('journal.file.Status', {'Flags': 42})]
+? ^
+
++ [('journal.file.Status', {'Flags': 42})]
+? ^
+
+
+----------------------------------------------------------------------
+Ran 6 tests in 0.003s
+
+FAILED (failures=3)
