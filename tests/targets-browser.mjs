@@ -68,9 +68,12 @@ try {
     assert.equal(result.results[0].system,'Test Near');
     assert.ok(result.results[0].merits_per_jump>result.results[1].merits_per_jump);
     assert.equal(result.results[2].estimated_merits,null);
-    await evaluate("var f=document.querySelector('[data-target-form]');f.elements.interpolate.value='true';f.dispatchEvent(new Event('input'));f.requestSubmit();true");
+    // Exercise SSE arriving before the HTTP result is rendered.
+    await evaluate("window.targetSearchApi=Lab.api;Lab.api=async(p,q)=>{const d=await targetSearchApi.call(Lab,p,q);if(p==='/api/targets')await new Promise(r=>setTimeout(r,500));return d;};var f=document.querySelector('[data-target-form]');f.elements.interpolate.value='true';f.dispatchEvent(new Event('input'));f.requestSubmit();true");
     await waitFor("Lab.state.targets.last?.interpolate===true");
     assert.equal(await evaluate("Lab.state.targets.last.results.find(r=>r.system==='Test Middle').goods.alieneggs.price"),25000);
+    await waitFor("document.querySelector('[data-target-select]') && document.querySelector('[data-target-status]').textContent.includes('markets checked')");
+    await evaluate('Lab.api=targetSearchApi;delete window.targetSearchApi;true');
     await evaluate("document.querySelector('[data-target-select]').click();document.querySelector('.target-curves').open=true;document.querySelectorAll('.target-result details')[0].open=true;true");
     await waitFor("document.querySelector('[data-target-selection]').textContent.includes('Selected sell target')");
     assert.equal(await evaluate("Lab.map.layers.targets.points(Lab.state).filter(p=>p.selected).length"),1);

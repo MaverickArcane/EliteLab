@@ -23,6 +23,9 @@ hardware or physical phone results. Screenshots carry that label visibly.
 - `desktop-file-validate` and `systemd-analyze --user verify` passed on generated
   entries with spaces, ampersand, percent and dollar characters in the home path.
   The latter also reported an unrelated host spice-vdagent unit warning.
+- Targets browser regression: reproduced the CI null-click failure by delaying
+  the HTTP response while SSE delivered state first. Waiting for the rendered
+  result passed with the same delay. [Output](targets-browser.txt).
 - Shell and JavaScript syntax checks and `git diff --check` passed.
 
 The real service check used a unique `elitelab-deck-fixture-*.service` and removed
