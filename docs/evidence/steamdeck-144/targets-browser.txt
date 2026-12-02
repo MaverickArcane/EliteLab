@@ -1,0 +1,1 @@
+Targets real CLI/API/SSE: rankings, origin distances, optional curve, selected map target, empty/error/retry, stale responses, ship change, escaped text, persistence and responsive screenshots passed. Provider: synthetic fixture. Screenshots: /tmp/elitelab-target-browser-u5OUDa/screenshots

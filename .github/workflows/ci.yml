@@ -11,6 +11,51 @@ permissions:
   contents: read
 
 jobs:
+  steamdeck:
+    name: Steam Deck package and lifecycle
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare isolated user-service tests
+        run: |
+          sudo loginctl enable-linger "$USER"
+          sudo systemctl start "user@$(id -u).service"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          mkdir -p artifacts/steamdeck
+      - name: Installer recovery and real service checks
+        env:
+          ELITELAB_TEST_SYSTEMD: '1'
+        run: python -m unittest discover -s tests -p test_steamdeck.py -v 2>&1 | tee artifacts/steamdeck/installer.txt
+      - name: Build checksum-pinned runtime archive
+        run: python scripts/build_steamdeck.py
+      - name: Test the exact release archive and credential revocation
+        run: python scripts/smoke_steamdeck.py dist/EliteLab-*-steamdeck-x86_64.tar.gz 2>&1 | tee artifacts/steamdeck/package.txt
+      - name: Phone authentication, silent outage and resume
+        run: |
+          node tests/connection.mjs 2>&1 | tee artifacts/steamdeck/connection.txt
+          node tests/steamdeck-browser.mjs 2>&1 | tee artifacts/steamdeck/browser.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: SteamDeck-validation
+          path: artifacts/steamdeck/
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: EliteLab-steamdeck-x86_64
+          path: |
+            dist/EliteLab-*-steamdeck-x86_64.tar.gz
+            dist/EliteLab-*-steamdeck-x86_64.tar.gz.sha256
+          if-no-files-found: error
+
   macos-package:
     name: macOS package (${{ matrix.arch }})
     runs-on: ${{ matrix.os }}

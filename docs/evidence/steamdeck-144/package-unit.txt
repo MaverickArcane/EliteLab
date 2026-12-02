@@ -1,0 +1,8 @@
+test_archive_is_reproducible_and_keeps_executable_permissions (test_steamdeck_package.DeckPackageTests.test_archive_is_reproducible_and_keeps_executable_permissions) ... ok
+test_traversal_and_external_symlinks_are_rejected (test_steamdeck_package.DeckPackageTests.test_traversal_and_external_symlinks_are_rejected) ... ok
+test_wrong_checksum_rejected_before_extraction (test_steamdeck_package.DeckPackageTests.test_wrong_checksum_rejected_before_extraction) ... ok
+
+----------------------------------------------------------------------
+Ran 3 tests in 0.003s
+
+OK

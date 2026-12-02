@@ -481,6 +481,17 @@ home folder. If the app is already gone, remove its LaunchAgent manually; leavin
 it behind can reopen EliteLab after reinstalling. Other installations' startup
 entries and personal files are never removed by the package.
 
+### Steam Deck and phone dashboard
+
+In Desktop Mode, download the Steam Deck archive with bundled Python, verify its
+checksum, extract it and run `sh steamdeck.sh`.
+The setup selects Steam/Proton journals, creates a private phone login token and
+installs a background user service entirely under your home directory. Open
+**EliteLab Deck Controls** for phone URLs, startup, logs, login reset, updates and removal.
+No Debian package or change to SteamOS read-only protection is required.
+See [the Steam Deck guide](docs/STEAM-DECK.md) for the Python prerequisite,
+first phone login, Gaming Mode operation and pending hardware checks.
+
 ### Linux and macOS source setup
 
 Extract the source ZIP into a writable directory. Install Python 3.10 or newer
