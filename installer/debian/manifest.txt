@@ -41,6 +41,7 @@ elitelab/macos_desktop.py
 elitelab/mcp.py
 elitelab/overlay.py
 elitelab/rhino_overlay.py
+elitelab/steamdeck.py
 elitelab/tray_control.py
 elitelab/window.py
 elitelab/windows_overlay.py
@@ -168,6 +169,7 @@ modules/wishlist/trading.py
 modules/wishlist/web/card.js
 modules/wishlist/web/trading.js
 web/app.js
+web/connection.js
 web/hud-modes.json
 web/hud.js
 web/index.html

@@ -1,0 +1,53 @@
+/usr/lib/python3.14/tempfile.py:484: ResourceWarning: Implicitly cleaning up <HTTPError 302: 'Found'>
+  _warnings.warn(self.warn_message, ResourceWarning)
+/home/maverick/EliteLab-issue-144/tests/test_trade_plan.py:96: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/elitelab-mining-94zoofxm/personal.json' mode='r' encoding='utf-8'>
+  saved = json.loads(open(self.core.data_path('personal.json'), encoding='utf-8').read())
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+/home/maverick/EliteLab-issue-144/tests/test_trade_plan.py:106: ResourceWarning: unclosed file <_io.TextIOWrapper name='/tmp/elitelab-mining-94zoofxm/personal.json' mode='r' encoding='utf-8'>
+  self.assertIsNone(json.loads(open(self.core.data_path('personal.json'), encoding='utf-8').read())['plan'])
+ResourceWarning: Enable tracemalloc to get the object allocation traceback
+----------------------------------------------------------------------
+Ran 897 tests in 95.986s
+
+OK (skipped=2)
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab folder: /home/maverick/EliteLab-issue-144
+Keep this terminal open. Ctrl+C stops EliteLab and closes its party.
+EliteLab could not listen on 127.0.0.1:19000 (busy); host from default, port from default; settings file: /tmp/elitelab-test-settings-qgwwzyc5/settings.json
+EliteLab 0.6.0 listening on http://127.0.0.1:<Mock name='mock.srv.server_port' id='134747157791136'>
+Journal dir: /home/maverick/EliteLab-issue-144/tests/fixtures/journals  (found: True)
+Modules: none
+Ctrl+C to stop.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+
+Elite Dangerous journals (read only):
+  1. /tmp/elitelab-deck-test-aon9mpg1/Deck home & 100% $player/empty (0 journals; newest none)
+  2. /tmp/elitelab-deck-test-aon9mpg1/Deck home & 100% $player/SD card/Elite Dangerous (1 journals; newest fixture)
+That folder is missing or unreadable. Mount the SD card or launch the game once.
+Verified /tmp/elitelab-deck-test-aon9mpg1/Deck home & 100% $player/empty: 0 journal files, newest none.
+Verified /tmp/elitelab-deck-test-aon9mpg1/Deck home & 100% $player/SD card/Elite Dangerous: 1 journal files, newest fixture.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Removed the application and service. Data retained in /tmp/elitelab-deck-test-ifs0nfjk/Deck home & 100% $player/.local/share/elitelab-steamdeck/data; settings and token in /tmp/elitelab-deck-test-ifs0nfjk/Deck home & 100% $player/.config/elitelab-steamdeck.
+User-wide lingering is unchanged because other services may need it.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.

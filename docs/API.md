@@ -98,6 +98,9 @@ and `excluded_routes`. Local activities and cargo provenance remain unverified;
 `merit_estimate` is null. Acquisition adds at most one fixed-endpoint source lookup.
 
 Generated from `GET /api/schema` (EliteLab 0.5.0). Every tool is an HTTP route: `GET` with query parameters or `POST` with a JSON body. Responses are JSON; errors are `{"error": "..."}`. `GET /events` streams state changes as Server-Sent Events (`snapshot` then `state` events).
+The stream also emits `heartbeat` with `{}` about every 15 seconds, including
+when no journal changes occur. It confirms server reachability, not fresh game
+telemetry. Clients can ignore this named event or use it to detect silent outages.
 
 ## `health`  -  `GET /api/health`  -  module: core
 

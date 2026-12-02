@@ -361,7 +361,8 @@ def make_handler(core):
                     if not self._authorized():
                         break
                     if time.time() - last > 15:
-                        self.wfile.write(b": ping\n\n"); self.wfile.flush(); last = time.time()
+                        self._write_event("heartbeat", {})
+                        last = time.time()
             except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, OSError):
                 pass
             finally:

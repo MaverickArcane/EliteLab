@@ -1,5 +1,16 @@
 # Testing
 
+Steam Deck: `python3 -m unittest discover -s tests -p test_steamdeck.py -v`
+checks isolated home installation, private credentials, authenticated live
+journals, update rollback, removal/reinstall and data preservation. Set
+`ELITELAB_TEST_SYSTEMD=1` to additionally exercise a temporary, uniquely named
+real Linux user service through startup, Settings restart, forced crash recovery
+and stop. This never changes the player's installed service. Run
+`node tests/connection.mjs` and `node tests/steamdeck-browser.mjs` for heartbeat
+timeouts and a real authenticated mobile browser session. Synthetic screenshots
+and server output go to `artifacts/steamdeck`. See [Steam Deck](STEAM-DECK.md)
+for the separate, still-unverified hardware acceptance checklist.
+
 Native Rhino HUD: `python -m unittest discover -s tests -p test_rhino_overlay.py -v`
 checks navigation, stale telemetry, unknown cargo and preference persistence.
 `python -m unittest discover -s tests -p test_overlay.py -v` checks automatic

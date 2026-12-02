@@ -2,6 +2,7 @@
    Modules load their card scripts from /modules/<name>/... and call Lab.card({...}) / Lab.map.addLayer(...). No build step. */
 'use strict';
 import {StateFeed} from './state-feed.js';
+import {ConnectionStatus} from './connection.js';
 import {initHud, addHudButton} from './hud.js';
 (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -52,7 +53,7 @@ import {initHud, addHudButton} from './hud.js';
 
   initHud((message, kind) => Lab.toast(message, kind));
   // header
-  const stopHeader=Lab.on('journal', S => { const j = S.journal || {}; document.getElementById('h-cmdr').textContent = j.cmdr || '—'; document.getElementById('h-ship').textContent = [j.ship, j.ship_name, j.ship_ident].filter(Boolean).join(' · ') || '—'; document.getElementById('h-credits').textContent = fmt(j.credits); document.getElementById('h-ver').textContent = j.game_version || '—'; const live = document.getElementById('h-live'); if (j.last_event_time) live.textContent = 'live · ' + j.last_event_time.replace('T', ' ').replace('Z', ' UTC'); });
+  const stopHeader=Lab.on('journal', S => { const j = S.journal || {}; document.getElementById('h-cmdr').textContent = j.cmdr || '—'; document.getElementById('h-ship').textContent = [j.ship, j.ship_name, j.ship_ident].filter(Boolean).join(' · ') || '—'; document.getElementById('h-credits').textContent = fmt(j.credits); document.getElementById('h-ver').textContent = j.game_version || '—'; });
 
   // carrier coords for the map
   let coordsAsked = '';
@@ -463,14 +464,48 @@ import {initHud, addHudButton} from './hud.js';
   const feed=new StateFeed({fetchSnapshot:()=>Lab.api('/api/state'),snapshot:applySnapshot,
     change:m=>{Lab._v=m.v;(Lab.state[m.ns]=Lab.state[m.ns] || {})[m.key]=m.value;Lab.emit(m.ns);}});
 
+  let disconnect = () => {};
   function connect() {
+    disconnect();
     const live = document.getElementById('h-live');
+    const status = new ConnectionStatus({render: (connected, text) => {
+      live.classList.toggle('live', connected);
+      const last = Lab.state.journal?.last_event_time;
+      live.textContent = text + (connected && last ? ' | last journal ' + last.replace('T', ' ').replace('Z', ' UTC') : '');
+    }});
+    Lab.events?.close();
     const es = Lab.events = new EventSource('/events');
-    es.addEventListener('snapshot', e => { feed.reset(JSON.parse(e.data)); live.classList.add('live'); });
+    es.addEventListener('snapshot', e => { feed.reset(JSON.parse(e.data)); status.seen(); });
     es.addEventListener('state', e => {
-      feed.receive(JSON.parse(e.data));
+      feed.receive(JSON.parse(e.data)); status.seen();
     });
-    es.onerror = () => { live.classList.remove('live'); live.textContent = 'reconnecting…'; };
+    es.addEventListener('heartbeat', () => status.seen());
+    // A suspended Deck or a blackholed Wi-Fi connection may never produce onerror.
+    const timer = setInterval(() => status.check(), 5000);
+    const visible = () => { if (document.visibilityState === 'visible') status.check(); };
+    document.addEventListener('visibilitychange', visible);
+    const offline = () => status.lost();
+    window.addEventListener('offline', offline);
+    let closed = false;
+    disconnect = () => {
+      closed = true;
+      es.close(); clearInterval(timer); document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('offline', offline);
+    };
+    let probing = false;
+    es.onerror = async () => {
+      if (closed) return;
+      status.lost();
+      if (probing) return;
+      probing = true;
+      try { await Lab.response(await fetch('/api/health', {signal: AbortSignal.timeout(5000)})); }
+      catch (error) {
+        if (!closed && error.status === 401) {
+          disconnect();
+          boot(); // An expired 12-hour cookie must offer sign-in again.
+        }
+      } finally { probing = false; }
+    };
   }
 
   async function boot() {
@@ -523,7 +558,7 @@ import {initHud, addHudButton} from './hud.js';
     const button=e.currentTarget;button.disabled=true;
     try {
       await Lab.post('/api/shutdown');
-      stopHeader();Lab.events?.close();feed.stop();clearInterval(healthTimer);Object.keys(mounted).forEach(unmountCard);
+      stopHeader();disconnect();feed.stop();clearInterval(healthTimer);Object.keys(mounted).forEach(unmountCard);
       document.getElementById('h-live').textContent='stopped';
       document.getElementById('h-live').classList.remove('live');
       grid.innerHTML='<section class="card" style="grid-column:1/-1"><h2>EliteLab stopped</h2><p>The party is closing. You can close this tab and use Start EliteLab to launch again.</p></section>';

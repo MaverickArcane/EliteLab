@@ -48,7 +48,13 @@ without further events; the pending queue is bounded to 1,000 messages.
 
 Global click handler: any element with `data-copy="text"` copies that text and flashes "copied".
 
-SSE: `snapshot` replaces/merges every namespace and emits all; `state` sets one key and emits its namespace; `onerror` flips the header pill to "reconnecting" (EventSource reconnects by itself).
+SSE: `snapshot` replaces/merges every namespace and emits all; `state` sets one key
+and emits its namespace. `connection.js` tracks snapshots, state and named
+heartbeats independently of journal timestamps. `onerror`, browser offline, or
+45 seconds without a message marks displayed data as potentially stale (checked
+every five seconds and when the tab returns to the foreground). EventSource
+reconnects automatically; a 401 health probe returns to sign-in after session
+expiry. The header separately shows the last journal timestamp when connected.
 
 ## Card definition
 

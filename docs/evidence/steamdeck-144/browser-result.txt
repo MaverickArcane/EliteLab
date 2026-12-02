@@ -1,0 +1,1 @@
+PASS: phone login/rejection, HttpOnly session, live synthetic journal, real heartbeat, silent outage, resume, server restart and session re-login.
