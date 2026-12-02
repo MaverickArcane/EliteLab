@@ -29,6 +29,7 @@ elitelab/core/synthesis_catalog.py
 elitelab/core/unlock_research.json
 elitelab/core/unlock_research.py
 elitelab/core/watcher.py
+elitelab/deck_storage.py
 elitelab/desktop.py
 elitelab/hud_activities.py
 elitelab/hud_model.py

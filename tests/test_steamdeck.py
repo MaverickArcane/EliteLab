@@ -1,5 +1,6 @@
 """Isolated home installs with a fake user manager; real authenticated server below."""
 import json
+import errno
 import os
 from pathlib import Path
 import shutil
@@ -108,6 +109,153 @@ class SteamDeckTests(unittest.TestCase):
         self.assertFalse(self.manager.active)
         self.assertFalse(self.manager.enabled)
         self.assertNotIn(('restart', UNIT), self.manager.calls)
+
+    def test_interrupted_and_disk_full_updates_restore_settings_without_rewriting_backups(self):
+        self.install()
+        previous = self.deck.current.resolve()
+        settings, token = self.deck.settings.read_bytes(), self.deck.credential.read_bytes()
+        for failure in (KeyboardInterrupt(), OSError(errno.ENOSPC, 'fixture disk full')):
+            with self.subTest(failure=type(failure).__name__), patch.object(self.deck, 'write_launchers', side_effect=failure):
+                with self.assertRaises(type(failure)):
+                    with self.deck.locked():
+                        self.deck.install(port=18765)
+            self.assertEqual(self.deck.current.resolve(), previous)
+            self.assertEqual(self.deck.settings.read_bytes(), settings)
+            self.assertEqual(self.deck.credential.read_bytes(), token)
+            self.assertFalse(self.deck.transaction.folder.exists())
+            self.assertTrue(self.manager.active)
+
+    def test_disk_full_during_staging_leaves_old_service_running(self):
+        self.install()
+        previous = self.deck.current.resolve()
+        self.manager.calls.clear()
+        with patch('elitelab.steamdeck.copy_application', side_effect=OSError(errno.ENOSPC, 'fixture disk full')):
+            with self.assertRaises(OSError):
+                self.deck.install()
+        self.assertEqual(self.deck.current.resolve(), previous)
+        self.assertNotIn(('stop', UNIT), self.manager.calls)
+        self.assertFalse(list((self.deck.root / 'releases').glob('.staging-*')))
+
+    def test_retry_cleans_abandoned_staging_without_removing_completed_versions(self):
+        self.install()
+        previous = self.deck.current.resolve()
+        stale = previous.parent / ('.staging-' + 'a' * 32)
+        stale.mkdir()
+        (stale / 'partial').write_text('interrupted copy')
+        self.deck.install()
+        self.assertFalse(stale.exists())
+        self.assertTrue(previous.exists())
+
+    def test_killed_installer_is_recoverable_by_a_new_process(self):
+        self.install()
+        previous = self.deck.current.resolve()
+        settings = self.deck.settings.read_bytes()
+        ready = self.home / 'interrupted-ready'
+        script = '''
+import sys, time
+from pathlib import Path
+sys.path.insert(0, str(Path.cwd() / 'tests'))
+from test_steamdeck import UserManager
+from elitelab.steamdeck import Deck
+deck=Deck(sys.argv[1]); manager=UserManager(); manager.active=manager.enabled=True
+deck.systemctl=manager
+def ready():
+    Path(sys.argv[2]).write_text('ready')
+    time.sleep(60)
+deck.wait_ready=ready
+with deck.locked(): deck.install(port=18765)
+'''
+        child = subprocess.Popen([sys.executable, '-c', script, str(self.home), str(ready)], cwd=SOURCE,
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+        try:
+            for _ in range(150):
+                if ready.exists() or child.poll() is not None:
+                    break
+                time.sleep(.05)
+            self.assertTrue(ready.exists(), 'Child never reached the switch-over checkpoint')
+            child.kill()
+            child.wait(timeout=5)
+            self.assertTrue(self.deck.transaction.folder.exists())
+            with self.assertRaisesRegex(ValueError, 'Interrupted installation'):
+                self.deck.environment()
+            with self.deck.locked():
+                self.deck.recover()
+            self.assertEqual(self.deck.current.resolve(), previous)
+            self.assertEqual(self.deck.settings.read_bytes(), settings)
+            self.assertFalse(self.deck.transaction.folder.exists())
+        finally:
+            if child.poll() is None:
+                child.kill(); child.wait(timeout=5)
+            child.stderr.close()
+
+    def test_concurrent_management_cannot_start_stop_or_rotate_during_install(self):
+        self.install()
+        with self.deck.locked():
+            with self.assertRaisesRegex(ValueError, 'Another EliteLab'):
+                self.deck.control('stop')
+            with self.assertRaisesRegex(ValueError, 'Another EliteLab'):
+                self.deck.reset_token()
+
+    def test_corrupt_settings_are_not_overwritten_or_silently_defaulted(self):
+        self.install()
+        for text in ('{broken', '[]', '{"port":0}', '{"host":"bad host"}', '{"data_dir":null}'):
+            self.deck.settings.write_text(text)
+            with self.assertRaises(ValueError):
+                self.deck.install()
+            with self.assertRaises(ValueError):
+                self.deck.environment()
+            self.assertEqual(self.deck.settings.read_text(), text)
+
+    def test_uninstall_refuses_to_delete_player_files_inside_application_versions(self):
+        self.install()
+        player = self.deck.current.resolve() / 'player-data'
+        player.mkdir()
+        (player / 'wishlist.json').write_text('{"preserve":true}')
+        saved = json.loads(self.deck.settings.read_text())
+        saved['data_dir'] = str(player)
+        self.deck.settings.write_text(json.dumps(saved))
+        with self.assertRaisesRegex(ValueError, 'outside'):
+            self.deck.uninstall()
+        self.assertTrue((player / 'wishlist.json').exists())
+        self.assertTrue(self.deck.unit.exists())
+
+    def test_missing_runtime_is_actionable_before_stopping_existing_service(self):
+        self.install()
+        self.manager.calls.clear()
+        with patch('elitelab.steamdeck.sys.executable', str(self.home / 'missing-python')):
+            with self.assertRaises(FileNotFoundError):
+                self.deck.install()
+        self.assertNotIn(('stop', UNIT), self.manager.calls)
+
+    def test_readiness_never_sends_token_to_a_nonlocal_configured_host(self):
+        self.install()
+        with patch('elitelab.steamdeck.socket.gethostbyname', return_value='192.0.2.1'), patch(
+                'elitelab.steamdeck.http.client.HTTPConnection') as connection:
+            with self.assertRaisesRegex(RuntimeError, 'not a local address'):
+                Deck.wait_ready(self.deck, timeout=.1)
+        connection.assert_not_called()
+
+    def test_recovery_can_retry_after_partial_backup_restoration(self):
+        self.install()
+        original = self.deck.settings.read_bytes()
+        self.deck.transaction.begin({'previous': str(self.deck.current.resolve()), 'active': True, 'enabled': True})
+        self.deck.settings.write_text('{"port":18765}')
+        # Simulate death after one backup rename but before completing recovery.
+        os.replace(self.deck.transaction.folder / 'settings', self.deck.settings)
+        with self.deck.locked():
+            self.deck.recover()
+        self.assertEqual(self.deck.settings.read_bytes(), original)
+
+    def test_reset_token_preserves_stopped_state_and_replaces_invalid_credential(self):
+        self.install()
+        old = self.deck.token()
+        self.manager.active = False
+        self.deck.credential.write_text('corrupt')
+        with patch.object(self.deck, 'phone'):
+            self.deck.reset_token()
+        self.assertNotEqual(old, self.deck.token())
+        self.assertFalse(self.manager.active)
+        self.assertEqual(self.deck.credential.stat().st_mode & 0o777, 0o600)
 
     def test_failed_update_restores_previous_application_and_controls(self):
         self.install()

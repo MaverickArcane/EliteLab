@@ -4,10 +4,14 @@ Captured on a Linux development machine using synthetic journals and isolated
 settings, data, credentials, browser profiles and ports. These are not Steam Deck
 hardware or physical phone results. Screenshots carry that label visibly.
 
-- Full Python suite: 897 tests passed, 2 skipped. [Output](full-suite.txt).
-- Final installer suite with `ELITELAB_TEST_SYSTEMD=1`: 11 tests passed, including
+- Full Python suite: 911 tests run, 2 skipped, no failures. [Output](full-suite.txt).
+- Final installer suite with `ELITELAB_TEST_SYSTEMD=1`: 22 tests passed, including
   a temporary real Linux systemd user service. [Output](installer-service.txt).
-  This final run also includes the port-selection test added after the full run.
+  This final run also includes the uninstall data-protection test added after the full run.
+- Package validation: 3 archive/checksum tests passed. [Output](package-unit.txt).
+- The exact bundled-runtime archive passed real install/update, failed-release
+  rollback, token and browser-session revocation, removal of the extracted download,
+  restart and player-data retention. [Output](package-smoke.txt).
 - `node tests/connection.mjs`: idle connection, silent timeout, foreground
   return, disconnect and reconnect checks passed.
 - `node tests/steamdeck-browser.mjs`: phone login/rejection, HttpOnly session,
@@ -23,7 +27,8 @@ hardware or physical phone results. Screenshots carry that label visibly.
 
 The real service check used a unique `elitelab-deck-fixture-*.service` and removed
 it afterward. It exercised startup, Settings restart exit 75, SIGKILL recovery
-and stop. Installer update/rollback tests use a fake user manager. The browser's
+and stop. Unit-level update/rollback tests use a fake user manager; the archive smoke also
+exercises update and failed-release rollback with a real isolated user service. The browser's
 silent-outage check pauses only its fixture server with SIGSTOP; it does not
 validate SteamOS suspend or power management.
 
@@ -33,6 +38,10 @@ validate SteamOS suspend or power management.
 | Connected, after a synthetic jump | [phone-live.png](phone-live.png) |
 | Silent outage, cached values marked stale | [phone-stale.png](phone-stale.png) |
 | Desktop after recovery and re-login | [desktop-recovered.png](desktop-recovered.png) |
+
+Recovery checks cover Ctrl+C, SIGKILL during installation, injected ENOSPC writes,
+partial-rollback retry, concurrent controls and corrupt settings. These do not
+establish resilience to physical power loss or filesystem corruption.
 
 Actual Steam Deck checks remain unrun: stock SteamOS/runtime installation,
 SD-card/live game journals, Gaming Mode, mode transitions, boot, suspend/resume,

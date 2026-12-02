@@ -10,6 +10,13 @@ and stop. This never changes the player's installed service. Run
 timeouts and a real authenticated mobile browser session. Synthetic screenshots
 and server output go to `artifacts/steamdeck`. See [Steam Deck](STEAM-DECK.md)
 for the separate, still-unverified hardware acceptance checklist.
+`test_steamdeck_package.py` rejects incorrect runtime checksums, traversal and
+external symlinks, and verifies deterministic package metadata. The dedicated
+Steam Deck CI job builds the pinned runtime archive and runs
+`scripts/smoke_steamdeck.py` against that exact artifact with a unique real user
+service. Recovery tests include injected disk failures, Ctrl+C, a killed installer,
+partial rollback retries, corrupt settings and concurrent management. The package
+smoke verifies that resetting the login invalidates both bearer tokens and cookies.
 
 Native Rhino HUD: `python -m unittest discover -s tests -p test_rhino_overlay.py -v`
 checks navigation, stale telemetry, unknown cargo and preference persistence.

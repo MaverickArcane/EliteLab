@@ -1,7 +1,8 @@
 # Steam Deck installation and phone dashboard
 
 This installer runs the normal EliteLab server in a systemd user service. It
-requires Linux and Python 3.10+ with `ssl` and `sqlite3`. Everything EliteLab
+requires Linux; the Deck release archive includes its tested Python runtime.
+Source-only installs can use Python 3.10+ with `ssl` and `sqlite3`. Everything EliteLab
 installs is under your home directory. No Debian package, Docker, root shell,
 or change to SteamOS read-only protection is needed.
 
@@ -9,10 +10,11 @@ or change to SteamOS read-only protection is needed.
 
 1. Launch Elite Dangerous once so Proton creates its journal folder, then exit
    the game. Connect the Deck and phone to the same trusted Wi-Fi.
-2. Download an EliteLab source ZIP containing `steamdeck.sh` from the
-   [release page](https://github.com/MaverickArcane/EliteLab/releases), and extract
-   it in Downloads. Until this change is released, use the issue #144 branch
-   source archive; Beta 4 does not contain this installer.
+2. Download `EliteLab-<version>-steamdeck-x86_64.tar.gz` and its `.sha256` file
+   from the [release page](https://github.com/MaverickArcane/EliteLab/releases).
+   Verify with `sha256sum --check <archive-name>.sha256`, then extract it in
+   Downloads. Until released, use the `EliteLab-steamdeck-x86_64` artifact from
+   this PR's successful CI run. Beta 4 does not contain this installer.
 3. In Dolphin, open the extracted folder, choose **Open Terminal Here**, and run:
 
    ```sh
@@ -54,12 +56,19 @@ new URL on the phone.
 
 ## Python prerequisite
 
-The launcher probes `python3`, a user-local runtime, then `python`; it requires
+The recommended Deck archive bundles CPython 3.13.18, Linux x86_64 GNU, from
+Astral's `20261124` standalone release. The package builder verifies the pinned
+SHA-256 before extraction and preserves upstream runtime licenses. The launcher
+prefers this bundled interpreter. Setup copies it into the installed application
+version, so the extracted download can be deleted after installation. Upgrades
+install their own runtime alongside the new application and roll back together.
+
+Source-only setup probes `python3`, a user-local runtime, then `python`; it requires
 Python 3.10+ and the standard-library `ssl` and `sqlite3` modules. It makes no
 package-manager changes. If a suitable interpreter is absent, it exits before
 installing anything and prints the next step.
 
-For a user-local runtime, download a GIL-enabled CPython 3.13
+For an optional manually managed runtime, download a GIL-enabled CPython 3.13
 `x86_64-unknown-linux-gnu-install_only.tar.gz` archive from
 [Astral Python Build Standalone releases](https://github.com/astral-sh/python-build-standalone/releases).
 Compare its SHA-256 with the digest displayed on that release before extracting.
@@ -72,7 +81,7 @@ tar -xzf /path/to/downloaded-install_only.tar.gz -C "$HOME/.local/share/elitelab
 sh steamdeck.sh --python "$HOME/.local/share/elitelab-runtime/python/bin/python3"
 ```
 
-The runtime path is recorded in the installed launcher. Keep that runtime folder
+For a manually selected interpreter, its path is recorded in the installed launcher. Keep that runtime folder
 after deleting the extracted EliteLab download. A runtime upgrade uses the same
 steps and then reruns `steamdeck.sh --python ...`; settings and saved plans stay
 in place. If a SteamOS update removes or changes the system interpreter, rerun
@@ -83,7 +92,7 @@ or execute a runtime automatically.
 
 **EliteLab Deck Controls** is a terminal menu; the terminal is only needed while
 managing the app. It includes start, stop, restart, status, recent logs, automatic
-startup, journal selection, phone login details, updates, removal and lingering.
+startup, journal selection, phone login details, login reset, updates, removal and lingering.
 It can also be opened with:
 
 ```sh
@@ -91,6 +100,8 @@ It can also be opened with:
 ~/.local/bin/elitelab-deck status
 ~/.local/bin/elitelab-deck logs
 ~/.local/bin/elitelab-deck restart
+~/.local/bin/elitelab-deck reset-token
+~/.local/bin/elitelab-deck recover
 ```
 
 Automatic startup enables `elitelab-steamdeck.service` under the user manager's
@@ -102,13 +113,24 @@ restarts. The device cannot serve the dashboard while asleep. On resume, the
 phone reconnects and receives a fresh snapshot. A heartbeat timeout marks a
 silent outage as disconnected and warns that displayed values may be stale.
 
-To update, extract a new trusted release and run `sh steamdeck.sh` there, or use
+**Reset login** stops the server, generates a new private token and restarts it
+if it was running. Existing browser cookies and API credentials then fail.
+Stopped services stay stopped. If reset fails, it leaves the server stopped;
+resolve the reported filesystem problem before starting it again.
+
+To update, extract a new trusted Deck release and run `sh steamdeck.sh` there, or use
 **Update** in Deck Controls and paste that extracted directory. The updater:
 
 - Copies only the release application manifest into a new version directory.
 - Stops only its own service after the copy completes, then switches versions.
 - Preserves settings, credential, data, startup preference and stopped state.
 - Restores the previous application if the new running service fails readiness.
+- Records recovery information before changing the live installation. Ctrl+C
+  rolls back immediately; after a killed process, rerun setup or choose `recover`.
+  The pending record survives restart. Keep it until recovery succeeds.
+- Serializes install, removal, service controls, journal changes and token reset.
+- Refuses missing/corrupt settings and validates the runtime before stopping the
+  existing service. Full-disk errors during staging leave that service running.
 - Keeps previous version directories for recovery; it never writes game journals.
 
 To remove, choose **Remove** or run `~/.local/bin/elitelab-deck uninstall`.
@@ -144,6 +166,8 @@ in Settings after stopping the old instance; do not run two writers on it.
   The token file is private (directory mode 0700, file mode 0600). It is read at
   each start and never embedded in the unit, launcher, clipboard URL or logs.
   An absent/corrupt/publicly readable token prevents server startup.
+  Use **Reset login / revoke sessions** locally to replace a lost or invalid
+  credential; it does not require knowing the old token.
 - **No updates:** verify the journal folder, newest file, mounted SD card, game
   session and last-journal timestamp. Change folder through Deck Controls or
   `/setup/`. Cached cards during a disconnect are not live telemetry.
@@ -182,6 +206,17 @@ Installer tests use a fake user manager and a real installed authenticated serve
 they cover updates, rollback, stopped/disabled preservation, removal/reinstall,
 private credentials, journal selection, live journal tailing and restart exit 75.
 Browser evidence is synthetic, not a physical phone or Steam Deck session.
+
+CI runs the connection/browser tests, a real isolated systemd service test, and
+`scripts/smoke_steamdeck.py` against the exact packaged archive. The archive
+check exercises bundled Python without system Python on PATH, real installation,
+update, failed-release rollback, credential/session revocation, deletion of the
+extracted download, restart and data retention. Fault tests cover Ctrl+C, a killed
+installer, injected disk-write failures, corrupt settings and concurrent controls.
+These checks do not simulate physical power loss or filesystem corruption.
+
+Use the [SSH hardware acceptance checklist](STEAM-DECK-ACCEPTANCE.md) to record
+the remaining Deck/phone checks with platform versions and evidence.
 
 Actual Steam Deck acceptance remains **not run**:
 

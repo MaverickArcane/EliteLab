@@ -1,39 +1,68 @@
+test_concurrent_management_cannot_start_stop_or_rotate_during_install (test_steamdeck.SteamDeckTests.test_concurrent_management_cannot_start_stop_or_rotate_during_install) ... ok
+test_corrupt_settings_are_not_overwritten_or_silently_defaulted (test_steamdeck.SteamDeckTests.test_corrupt_settings_are_not_overwritten_or_silently_defaulted) ... ok
+test_disk_full_during_staging_leaves_old_service_running (test_steamdeck.SteamDeckTests.test_disk_full_during_staging_leaves_old_service_running) ... ok
 test_failed_update_restores_previous_application_and_controls (test_steamdeck.SteamDeckTests.test_failed_update_restores_previous_application_and_controls) ... ok
 test_foreign_service_and_missing_user_manager_fail_without_install (test_steamdeck.SteamDeckTests.test_foreign_service_and_missing_user_manager_fail_without_install) ... ok
 test_installed_launcher_serves_authenticated_live_journal_and_preserves_plan (test_steamdeck.SteamDeckTests.test_installed_launcher_serves_authenticated_live_journal_and_preserves_plan) ... ok
+test_interrupted_and_disk_full_updates_restore_settings_without_rewriting_backups (test_steamdeck.SteamDeckTests.test_interrupted_and_disk_full_updates_restore_settings_without_rewriting_backups) ... ok
 test_journal_selection_multiple_missing_and_empty_folders (test_steamdeck.SteamDeckTests.test_journal_selection_multiple_missing_and_empty_folders) ... ok
+test_killed_installer_is_recoverable_by_a_new_process (test_steamdeck.SteamDeckTests.test_killed_installer_is_recoverable_by_a_new_process) ... ok
 test_manifest_rejects_symlinks_and_ignores_unlisted_files (test_steamdeck.SteamDeckTests.test_manifest_rejects_symlinks_and_ignores_unlisted_files) ... ok
 test_missing_or_public_token_fails_closed_and_inherited_overrides_are_removed (test_steamdeck.SteamDeckTests.test_missing_or_public_token_fails_closed_and_inherited_overrides_are_removed) ... ok
+test_missing_runtime_is_actionable_before_stopping_existing_service (test_steamdeck.SteamDeckTests.test_missing_runtime_is_actionable_before_stopping_existing_service) ... ok
 test_port_selection_rejects_invalid_and_occupied_ports (test_steamdeck.SteamDeckTests.test_port_selection_rejects_invalid_and_occupied_ports) ... ok
+test_readiness_never_sends_token_to_a_nonlocal_configured_host (test_steamdeck.SteamDeckTests.test_readiness_never_sends_token_to_a_nonlocal_configured_host) ... ok
 test_real_user_service_start_restart_crash_and_stop (test_steamdeck.SteamDeckTests.test_real_user_service_start_restart_crash_and_stop) ... ok
+test_recovery_can_retry_after_partial_backup_restoration (test_steamdeck.SteamDeckTests.test_recovery_can_retry_after_partial_backup_restoration) ... ok
 test_repeat_update_and_removal_preserve_private_data_and_journals (test_steamdeck.SteamDeckTests.test_repeat_update_and_removal_preserve_private_data_and_journals) ... ok
+test_reset_token_preserves_stopped_state_and_replaces_invalid_credential (test_steamdeck.SteamDeckTests.test_reset_token_preserves_stopped_state_and_replaces_invalid_credential) ... ok
+test_retry_cleans_abandoned_staging_without_removing_completed_versions (test_steamdeck.SteamDeckTests.test_retry_cleans_abandoned_staging_without_removing_completed_versions) ... ok
 test_setup_shell_missing_or_old_runtime_is_actionable (test_steamdeck.SteamDeckTests.test_setup_shell_missing_or_old_runtime_is_actionable) ... ok
+test_uninstall_refuses_to_delete_player_files_inside_application_versions (test_steamdeck.SteamDeckTests.test_uninstall_refuses_to_delete_player_files_inside_application_versions) ... ok
 test_update_preserves_disabled_stopped_service (test_steamdeck.SteamDeckTests.test_update_preserves_disabled_stopped_service) ... ok
 
 ----------------------------------------------------------------------
-Ran 11 tests in 9.784s
+Ran 22 tests in 10.570s
 
 OK
 Installed. Saved settings, access token and data are retained on updates.
 Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Recovered the previous installation and service preferences.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Recovered the previous installation and service preferences.
+Recovered the previous installation and service preferences.
 
 Elite Dangerous journals (read only):
-  1. /tmp/elitelab-deck-test-bwqu51ey/Deck home & 100% $player/empty (0 journals; newest none)
-  2. /tmp/elitelab-deck-test-bwqu51ey/Deck home & 100% $player/SD card/Elite Dangerous (1 journals; newest fixture)
+  1. /tmp/elitelab-deck-test-o3osgoai/Deck home & 100% $player/empty (0 journals; newest none)
+  2. /tmp/elitelab-deck-test-o3osgoai/Deck home & 100% $player/SD card/Elite Dangerous (1 journals; newest fixture)
 That folder is missing or unreadable. Mount the SD card or launch the game once.
-Verified /tmp/elitelab-deck-test-bwqu51ey/Deck home & 100% $player/empty: 0 journal files, newest none.
-Verified /tmp/elitelab-deck-test-bwqu51ey/Deck home & 100% $player/SD card/Elite Dangerous: 1 journal files, newest fixture.
+Verified /tmp/elitelab-deck-test-o3osgoai/Deck home & 100% $player/empty: 0 journal files, newest none.
+Verified /tmp/elitelab-deck-test-o3osgoai/Deck home & 100% $player/SD card/Elite Dangerous: 1 journal files, newest fixture.
+Installed. Saved settings, access token and data are retained on updates.
+Recovered the previous installation and service preferences.
+Installed. Saved settings, access token and data are retained on updates.
 Installed. Saved settings, access token and data are retained on updates.
 Installed. Saved settings, access token and data are retained on updates.
 Choose a port from 1024 to 65535.
 Choose a port from 1024 to 65535.
 That port is unavailable. Choose another, such as 8767. No other server was stopped.
 Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
 Real isolated Linux user service: start, settings restart, crash recovery and stop passed.
 Installed. Saved settings, access token and data are retained on updates.
+Recovered the previous installation and service preferences.
 Installed. Saved settings, access token and data are retained on updates.
-Removed the application and service. Data retained in /tmp/elitelab-deck-test-u8by3j52/Deck home & 100% $player/.local/share/elitelab-steamdeck/data; settings and token in /tmp/elitelab-deck-test-u8by3j52/Deck home & 100% $player/.config/elitelab-steamdeck.
+Installed. Saved settings, access token and data are retained on updates.
+Removed the application and service. Data retained in /tmp/elitelab-deck-test-ievqgo69/Deck home & 100% $player/.local/share/elitelab-steamdeck/data; settings and token in /tmp/elitelab-deck-test-ievqgo69/Deck home & 100% $player/.config/elitelab-steamdeck.
 User-wide lingering is unchanged because other services may need it.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Login token reset. Previous browser sessions and API credentials are revoked.
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
 Installed. Saved settings, access token and data are retained on updates.
 Installed. Saved settings, access token and data are retained on updates.
 Installed. Saved settings, access token and data are retained on updates.

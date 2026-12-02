@@ -6,17 +6,18 @@ import ipaddress
 import json
 import os
 from pathlib import Path, PurePosixPath
+import re
 import secrets
 import shlex
 import shutil
 import socket
 import subprocess
 import sys
-import tempfile
 import time
 import uuid
 
-from .core import journals
+from .core import journals, config
+from .deck_storage import Transaction, read_json, write_private, sync_dir, sync_tree
 
 UNIT = 'elitelab-steamdeck.service'
 MARKER = '# EliteLab Steam Deck managed file v1'
@@ -46,30 +47,6 @@ def copy_application(source, destination):
         if name not in seen:
             raise ValueError('Incomplete manifest: ' + name)
     shutil.copyfile(source / 'LICENSE', destination / 'LICENSE')
-
-
-def read_json(path):
-    if not path.exists():
-        return {}
-    value = json.loads(path.read_text(encoding='utf-8'))
-    if not isinstance(value, dict):
-        raise ValueError(f'Expected a JSON object: {path}. Restore it from backup before continuing.')
-    return value
-
-
-def write_private(path, text, mode=0o600):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    fd, temporary = tempfile.mkstemp(dir=path.parent, prefix='.elitelab-')
-    try:
-        with os.fdopen(fd, 'w', encoding='utf-8') as stream:
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.chmod(temporary, mode)
-        os.replace(temporary, path)
-    finally:
-        if os.path.exists(temporary):
-            os.unlink(temporary)
 
 
 def unit_quote(value):
@@ -141,6 +118,9 @@ class Deck:
         self.unit = self.home / '.config/systemd/user' / UNIT
         self.launcher = self.home / '.local/bin/elitelab-deck'
         self.desktop = self.home / '.local/share/applications/elitelab-steamdeck.desktop'
+        self.transaction = Transaction(self.conf / 'transaction', {
+            'settings': self.settings, 'credential': self.credential, 'unit': self.unit,
+            'launcher': self.launcher, 'desktop': self.desktop})
 
     @contextmanager
     def locked(self):
@@ -159,6 +139,89 @@ class Deck:
         if check and result.returncode:
             raise RuntimeError(f"systemctl --user {' '.join(args)} failed: {result.stderr.strip() or result.stdout.strip()}")
         return result
+
+    def recover(self):
+        """Complete rollback after Ctrl+C, SIGTERM, SIGKILL or a failed install."""
+        if not self.transaction.folder.exists():
+            return False
+        state = self.transaction.read()['state']
+        previous = Path(state['previous']) if state.get('previous') else None
+        if previous and (previous.parent != self.root / 'releases' or not previous.is_dir()):
+            raise ValueError('Previous application is missing; retain recovery files and restore from backup.')
+        if previous or self.unit.exists():
+            self.systemctl('stop', UNIT)
+        # Disable while the new unit still exists so first-install links cannot remain dangling.
+        if not state['enabled'] and self.unit.exists():
+            self.systemctl('disable', UNIT)
+        self.transaction.restore_files()
+        if previous:
+            backup = self.transaction.folder / 'previous-link'
+            if backup.is_symlink():
+                try:
+                    os.replace(backup, self.current)
+                    sync_dir(self.root)
+                except OSError as error:
+                    import errno
+                    if error.errno != errno.EXDEV:
+                        raise
+                    self.point_to(previous)
+            elif self.current.resolve() != previous:
+                raise ValueError('Application recovery link is missing; keep the recovery files.')
+        else:
+            self.current.unlink(missing_ok=True)
+            if self.root.exists():
+                sync_dir(self.root)
+        self.systemctl('daemon-reload')
+        if state['enabled']:
+            self.systemctl('enable', UNIT)
+        if state['active']:
+            self.systemctl('start', UNIT)
+        self.transaction.finish()
+        print('Recovered the previous installation and service preferences.')
+        return True
+
+    def saved_settings(self):
+        if self.current.exists() and not self.settings.is_file():
+            raise ValueError('Settings are missing. Restore settings.json from backup before starting or updating.')
+        saved = read_json(self.settings)
+        if 'port' in saved and (isinstance(saved['port'], bool) or not isinstance(saved['port'], int) or
+                                not 1024 <= saved['port'] <= 65535):
+            raise ValueError('Saved port must be an integer from 1024 to 65535; settings were not changed.')
+        if 'host' in saved and not config.valid_host(saved['host']):
+            raise ValueError('Saved host is invalid; settings were not changed.')
+        for key in ('journal_dir', 'data_dir'):
+            if key in saved and (not isinstance(saved[key], str) or not saved[key].strip()):
+                raise ValueError(f'Saved {key} must be a folder path; settings were not changed.')
+        for key in ('data_dir', 'journal_dir'):
+            if key in saved:
+                data = Path(saved[key]).expanduser().resolve()
+                if data == self.root / 'releases' or self.root / 'releases' in data.parents:
+                    raise ValueError('Player data and journals must be outside the replaceable application releases directory.')
+        return saved
+
+    def control(self, action):
+        with self.locked():
+            self.recover()
+            if action in ('start', 'restart'):
+                self.saved_settings()
+                self.token()
+            self.systemctl(action, UNIT)
+            if action in ('start', 'restart'):
+                self.wait_ready()
+
+    def reset_token(self):
+        """Stop before rotating so every existing session is revoked, even on failure."""
+        with self.locked():
+            self.recover()
+            self.saved_settings()
+            active = self.systemctl('is-active', UNIT, check=False).returncode == 0
+            self.systemctl('stop', UNIT)
+            write_private(self.credential, secrets.token_urlsafe(24) + '\n')
+            if active:
+                self.systemctl('start', UNIT)
+                self.wait_ready()
+        print('Login token reset. Previous browser sessions and API credentials are revoked.')
+        self.phone(reveal=True)
 
     def check_owned(self):
         for path in (self.unit, self.launcher, self.desktop):
@@ -182,14 +245,42 @@ class Deck:
             raise ValueError('Access token permissions must be private: chmod 600 ' + shlex.quote(str(self.credential)))
         return token
 
+    def prepare_release(self, source):
+        releases = self.root / 'releases'
+        releases.mkdir(exist_ok=True)
+        # Only incomplete staging directories are disposable. Completed versions
+        # may still supply an explicitly selected interpreter and remain retained.
+        for path in releases.iterdir():
+            if re.fullmatch(r'\.staging-[0-9a-f]{32}', path.name) and path.is_dir() and not path.is_symlink():
+                shutil.rmtree(path)
+        identifier = uuid.uuid4().hex
+        stage, release = releases / ('.staging-' + identifier), releases / identifier
+        stage.mkdir()
+        try:
+            copy_application(source, stage)
+            if (source / 'runtime').exists():
+                shutil.copytree(source / 'runtime', stage / 'runtime', symlinks=True)
+            python = stage / 'runtime/bin/python3' if (stage / 'runtime').exists() else Path(sys.executable)
+            subprocess.run([str(python), '-E', '-s', '-c', 'import sys, ssl, sqlite3; sys.exit(sys.version_info < (3,10))'],
+                           check=True, timeout=20, capture_output=True)
+            sync_tree(stage)
+            os.replace(stage, release)
+            sync_dir(releases)
+        except BaseException:
+            shutil.rmtree(stage, ignore_errors=True)
+            raise
+        python = release / 'runtime/bin/python3' if (release / 'runtime').exists() else Path(sys.executable)
+        return release, python
+
     def install(self, source=SOURCE, journal=None, autostart=None, port=None):
+        self.recover()
         source = Path(source).resolve()
         for name in PAYLOAD:
             if not (source / name).exists():
                 raise ValueError(f'Incomplete source archive: missing {name}')
         self.check_owned()
         self.systemctl('show-environment')  # Fail before copying if there is no user manager.
-        saved = read_json(self.settings)
+        saved = self.saved_settings()
         first = not self.current.exists()
         if not first:
             self.token()  # Never silently rotate a missing or corrupt credential on upgrade.
@@ -201,9 +292,7 @@ class Deck:
         write_private(self.root / '.managed', MARKER)
         self.conf.mkdir(parents=True, exist_ok=True, mode=0o700)
         os.chmod(self.conf, 0o700)
-        if not self.credential.exists():
-            write_private(self.credential, secrets.token_urlsafe(24) + '\n')
-        self.token()
+        token = self.token() if self.credential.exists() else secrets.token_urlsafe(24)
         if first:
             for key, value in {'host': '0.0.0.0', 'port': 8766, 'data_dir': str(self.root / 'data')}.items():
                 saved.setdefault(key, value)
@@ -213,57 +302,48 @@ class Deck:
             if isinstance(port, bool) or not isinstance(port, int) or not 1024 <= port <= 65535:
                 raise ValueError('Dashboard port must be between 1024 and 65535.')
             saved['port'] = port
-        if first or journal is not None or port is not None:
-            write_private(self.settings, json.dumps(saved, indent=2) + '\n')
-        release = self.root / 'releases' / uuid.uuid4().hex
-        release.mkdir(parents=True)
-        copy_application(source, release)
+        # Validate before stopping the old service or changing settings.
+        release, python = self.prepare_release(source)
         previous = self.current.resolve() if self.current.exists() else None
         active = self.systemctl('is-active', UNIT, check=False).returncode == 0
-        old_files = {p: p.read_text(encoding='utf-8') if p.exists() else None for p in (self.unit, self.launcher, self.desktop)}
         enabled = self.systemctl('is-enabled', UNIT, check=False).returncode == 0
-        # Stop only this installation's service, after the new copy is complete.
-        if previous:
-            self.systemctl('stop', UNIT)
+        self.transaction.begin({'previous': str(previous) if previous else None, 'active': active, 'enabled': enabled})
         try:
+            # The durable recovery record precedes every mutation of the live installation.
+            if previous:
+                self.systemctl('stop', UNIT)
+            if first or journal is not None or port is not None:
+                write_private(self.settings, json.dumps(saved, indent=2) + '\n')
+            if not self.credential.exists():
+                write_private(self.credential, token + '\n')
             self.point_to(release)
-            self.write_launchers()
+            self.write_launchers(python)
             self.systemctl('daemon-reload')
             if autostart is not None:
                 self.systemctl('enable' if autostart else 'disable', UNIT)
             if active or first:
                 self.systemctl('restart', UNIT)
                 self.wait_ready()
-        except Exception:
-            self.systemctl('stop', UNIT, check=False)
-            if previous:
-                self.point_to(previous)
-            else:
-                self.current.unlink(missing_ok=True)
-            for path, value in old_files.items():
-                if value is None:
-                    path.unlink(missing_ok=True)
-                else:
-                    write_private(path, value, 0o700 if path == self.launcher else 0o600)
-            self.systemctl('daemon-reload', check=False)
-            self.systemctl('enable' if enabled else 'disable', UNIT, check=False)
-            if active:
-                self.systemctl('start', UNIT, check=False)
+        except BaseException:
+            self.recover()
             raise
+        self.transaction.finish()
         print('Installed. Saved settings, access token and data are retained on updates.')
 
     def point_to(self, release):
         link = self.root / ('.current-' + uuid.uuid4().hex)
         link.symlink_to(release)
         os.replace(link, self.current)
+        sync_dir(self.root)
 
-    def write_launchers(self):
-        python = str(Path(sys.executable).absolute())
+    def write_launchers(self, python=None):
+        python = str(Path(python or sys.executable).absolute())
         if any(c in str(self.home) + python for c in '\n\r\x00'):
             raise ValueError('Installation paths cannot contain control characters.')
         launcher = (f'#!/bin/sh\n{MARKER}\n'
                     f'cd {shlex.quote(str(self.current))} || exit 1\n'
-                    f'exec {shlex.quote(python)} -m elitelab.steamdeck "$@"\n')
+                    f'test -x {shlex.quote(python)} || {{ echo "Python runtime is missing. Rerun steamdeck.sh from a downloaded Deck archive." >&2; exit 1; }}\n'
+                    f'exec {shlex.quote(python)} -E -s -m elitelab.steamdeck "$@"\n')
         write_private(self.launcher, launcher, 0o700)
         unit = (f'{MARKER}\n[Unit]\nDescription=EliteLab Steam Deck dashboard\n'
                 'StartLimitIntervalSec=0\n\n[Service]\nType=simple\n'
@@ -276,6 +356,16 @@ class Deck:
                       'Terminal=true\nCategories=Game;\n')
 
     def environment(self):
+        if self.transaction.folder.exists():
+            import fcntl
+            with (self.conf / 'install.lock').open('a') as stream:
+                try:
+                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                except BlockingIOError:
+                    pass  # Installer/recovery is starting the service under its lock.
+                else:
+                    raise ValueError('Interrupted installation: run elitelab-deck recover or rerun steamdeck.sh.')
+        self.saved_settings()
         # An inherited dev override must never disable auth or redirect installed player data.
         env = {k: v for k, v in os.environ.items() if not k.startswith('ELITELAB_')}
         env.update(ELITELAB_SETTINGS=str(self.settings), ELITELAB_AUTH_TOKEN=self.token(),
@@ -289,6 +379,14 @@ class Deck:
         host = settings.get('host', '0.0.0.0')
         if host == '0.0.0.0':
             host = '127.0.0.1'
+        # Resolve once, then prove the address belongs to this machine before
+        # sending credentials. A mistyped hostname must not receive the token.
+        host = socket.gethostbyname(host)
+        with socket.socket() as probe:
+            try:
+                probe.bind((host, 0))
+            except OSError:
+                raise RuntimeError('The configured dashboard host is not a local address.') from None
         deadline = time.monotonic() + timeout
         while time.monotonic() < deadline:
             connection = http.client.HTTPConnection(host, settings.get('port', 8766), timeout=1)
@@ -336,7 +434,9 @@ class Deck:
         return urls
 
     def uninstall(self):
+        self.recover()
         self.check_owned()
+        self.saved_settings()  # Refuse removal if a later setup edit placed player files inside releases.
         if self.unit.exists():
             self.systemctl('disable', '--now', UNIT)
             self.unit.unlink()
@@ -350,10 +450,11 @@ class Deck:
 
     def menu(self):
         actions = {'1': 'phone', '2': 'start', '3': 'stop', '4': 'restart', '5': 'status', '6': 'logs',
-                   '7': 'autostart', '8': 'journals', '9': 'update', '10': 'uninstall', '11': 'linger'}
+                   '7': 'autostart', '8': 'journals', '9': 'update', '10': 'uninstall', '11': 'linger', '12': 'reset-token'}
         while True:
             print('\nEliteLab Deck Controls\n1 Phone URL/login  2 Start  3 Stop  4 Restart  5 Status  6 Logs\n'
-                  '7 Automatic start  8 Journal folder  9 Update  10 Remove  11 Mode-switch persistence  0 Exit')
+                  '7 Automatic start  8 Journal folder  9 Update  10 Remove  11 Mode-switch persistence\n'
+                  '12 Reset login / revoke sessions  0 Exit')
             answer = input('Choose: ').strip()
             if answer == '0':
                 return
@@ -369,9 +470,7 @@ class Deck:
                         except (OSError, subprocess.CalledProcessError):
                             print('Clipboard unavailable. Select the displayed URL and press Ctrl+Shift+C.')
                 elif action in ('start', 'restart', 'stop'):
-                    self.systemctl(action, UNIT)
-                    if action != 'stop':
-                        self.wait_ready()
+                    self.control(action)
                 elif action == 'status':
                     print(self.systemctl('status', UNIT, '--no-pager', check=False).stdout)
                     print('Automatic start: ' + self.systemctl('is-enabled', UNIT, check=False).stdout.strip())
@@ -379,21 +478,24 @@ class Deck:
                 elif action == 'logs':
                     subprocess.run(['journalctl', '--user', '-u', UNIT, '-n', '80', '--no-pager'])
                 elif action == 'autostart':
-                    self.systemctl('enable' if ask_yes('Start automatically at login/boot?') else 'disable', UNIT)
+                    self.control('enable' if ask_yes('Start automatically at login/boot?') else 'disable')
+                elif action == 'reset-token' and ask_yes('Reset login and revoke all existing sessions?', False):
+                    self.reset_token()
                 elif action == 'linger':
                     self.linger()
                 elif action == 'journals':
                     with self.locked():
-                        saved = read_json(self.settings)
+                        self.recover()
+                        saved = self.saved_settings()
                         saved['journal_dir'] = choose_journals(saved.get('journal_dir'))
                         write_private(self.settings, json.dumps(saved, indent=2) + '\n')
-                    self.systemctl('restart', UNIT)
-                    self.wait_ready()
+                        self.systemctl('restart', UNIT)
+                        self.wait_ready()
                 elif action == 'update':
                     folder = Path(input('Extracted new EliteLab source folder: ').strip()).expanduser().resolve()
                     if not (folder / 'steamdeck.sh').is_file():
                         raise ValueError('Choose an extracted release containing steamdeck.sh.')
-                    subprocess.run(['/bin/sh', str(folder / 'steamdeck.sh'), '--python', sys.executable, 'install'], check=True)
+                    subprocess.run(['/bin/sh', str(folder / 'steamdeck.sh'), 'install'], check=True)
                     print('Reopen Deck Controls to use the updated manager.')
                     return
                 elif action == 'uninstall' and ask_yes('Remove application, keeping settings and data?', False):
@@ -416,7 +518,7 @@ class Deck:
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', nargs='?', default='menu', choices=(
-        'install', 'menu', 'run', 'start', 'stop', 'restart', 'status', 'logs', 'phone', 'uninstall'))
+        'install', 'menu', 'run', 'start', 'stop', 'restart', 'status', 'logs', 'phone', 'uninstall', 'recover', 'reset-token'))
     args = parser.parse_args(argv)
     if not sys.platform.startswith('linux'):
         parser.error('The Steam Deck installer requires Linux with a systemd user session.')
@@ -424,8 +526,9 @@ def main(argv=None):
     try:
         if args.action == 'install':
             with deck.locked():
+                deck.recover()
                 first = not deck.current.exists()
-                saved = read_json(deck.settings)
+                saved = deck.saved_settings()
                 journal = choose_journals(saved.get('journal_dir')) if first else None
                 port = choose_port(saved.get('port', 8766)) if first else None
                 autostart = ask_yes('Start EliteLab automatically?') if first else None
@@ -437,9 +540,17 @@ def main(argv=None):
         elif args.action == 'run':
             env = deck.environment()  # Fail closed before starting the LAN listener.
             os.chdir(deck.current)
-            os.execve(sys.executable, [sys.executable, '-m', 'elitelab', 'serve', '--no-browser'], env)
+            os.execve(sys.executable, [sys.executable, '-E', '-s', '-m', 'elitelab', 'serve', '--no-browser'], env)
         elif args.action == 'menu':
+            with deck.locked():
+                deck.recover()
             deck.menu()
+        elif args.action == 'recover':
+            with deck.locked():
+                deck.recover()
+        elif args.action == 'reset-token':
+            if ask_yes('Reset login and revoke all existing sessions?', False):
+                deck.reset_token()
         elif args.action == 'phone':
             deck.phone(reveal=True)
         elif args.action == 'uninstall':
@@ -448,10 +559,10 @@ def main(argv=None):
                     deck.uninstall()
         elif args.action == 'logs':
             subprocess.run(['journalctl', '--user', '-u', UNIT, '-n', '80', '--no-pager'], check=True)
+        elif args.action == 'status':
+            print(deck.systemctl('status', UNIT, '--no-pager', check=False).stdout)
         else:
-            print(deck.systemctl(args.action, UNIT, '--no-pager', check=args.action != 'status').stdout)
-            if args.action in ('start', 'restart'):
-                deck.wait_ready()
+            deck.control(args.action)
         return 0
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError, EOFError, KeyboardInterrupt) as error:
         print(f'EliteLab: {error}', file=sys.stderr)

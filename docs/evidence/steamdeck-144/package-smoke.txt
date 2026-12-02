@@ -1,0 +1,7 @@
+Installed. Saved settings, access token and data are retained on updates.
+Installed. Saved settings, access token and data are retained on updates.
+Recovered the previous installation and service preferences.
+Login token reset. Previous browser sessions and API credentials are revoked.
+Removed the application and service. Data retained in /tmp/elitelab-deck-package-hdkg2638/Deck home & 100% $fixture/.local/share/elitelab-steamdeck/data; settings and token in /tmp/elitelab-deck-package-hdkg2638/Deck home & 100% $fixture/.config/elitelab-steamdeck.
+User-wide lingering is unchanged because other services may need it.
+PASS: actual Deck archive, bundled runtime without system Python, authenticated journal, real install/update/rollback, token/session revocation, download removal, restart and retained player data.
