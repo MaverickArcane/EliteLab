@@ -152,6 +152,33 @@ class ColonyTests(unittest.TestCase):
             self.tracker.scan_archive([p]);listener.assert_not_called()
             self.assertEqual(self.tracker.view()['owner'],'FTEST1')
 
+    def test_secondary_folder_discovers_names_and_follows_new_deliveries(self):
+        with tempfile.TemporaryDirectory() as folder:
+            p=Path(folder)/'Journal.second.log'
+            rows=events();rows[2]['StationName']='Orbital Construction Site: New Name'
+            p.write_text('\n'.join(json.dumps(e) for e in rows)+'\n')
+            self.tracker.extra_dirs=[folder]
+            before=self.core.store.get('journal');context=copy.deepcopy(self.tracker.context)
+            self.tracker.poll_sources()
+            self.assertEqual(self.selected()['name'],'Orbital Construction Site: New Name')
+            self.assertEqual(self.selected()['remaining'],1200)
+            self.tracker.poll_sources();self.assertEqual(self.selected()['remaining'],1200)
+            receipt={'event':'ColonisationContribution','timestamp':'2026-11-01T10:00:10Z','MarketID':123,'Contributions':[{'Name':'steel','Amount':200}]}
+            with p.open('a') as stream:stream.write(json.dumps(receipt))
+            self.tracker.poll_sources();self.assertEqual(self.selected()['remaining'],1200)
+            with p.open('a') as stream:stream.write('\n')
+            self.tracker.poll_sources();self.assertEqual(self.selected()['remaining'],1000)
+            self.assertEqual(before,self.core.store.get('journal'));self.assertEqual(context,self.tracker.context)
+            # Replaced/truncated files are reread, but accepted receipts stay unique.
+            p.write_text('\n'.join(json.dumps(e) for e in rows+[receipt])+'\n')
+            self.tracker.poll_sources();self.assertEqual(self.selected()['remaining'],1000)
+
+    def test_secondary_source_settings_and_missing_directory(self):
+        self.core.read_data.side_effect=lambda name,default=None: {'directories':['C:/definitely-missing-colony-journals']} if name=='colonies-sources.json' else {}
+        tracker=Colonies(self.core);tracker.poll_sources()
+        self.assertEqual(tracker.view()['supplemental_sources'],1)
+        self.assertIn('unavailable',tracker.view()['error'])
+
     def test_module_tools_and_namespace_only(self):
         before=self.core.store.get('journal');setup(self.core,SimpleNamespace(name='colonies'))
         for e in events():self.core.bus.emit('journal.'+e['event'],e)

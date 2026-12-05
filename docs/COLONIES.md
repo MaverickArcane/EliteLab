@@ -52,3 +52,21 @@ selection/reload, escaping, commander isolation, disconnect recovery and mobile
 layout against synthetic journals. `PYTHON` and `CHROME_BIN` can select local
 executables. Optional `ELITELAB_COLONIES` captures the running app read-only;
 those screenshots contain personal game data and should not be published.
+
+## Additional journal folders
+
+To follow colony work performed on another locally available journal source,
+create `colonies-sources.json` in the active EliteLab data directory:
+
+```json
+{"directories": ["C:/Users/you/Saved Games/Frontier Developments/Elite Dangerous"]}
+```
+
+Restart EliteLab after changing this file. The colony module incrementally reads
+complete journal lines from those folders every two seconds, preserving each
+file's commander context. It does not emit journal events or change the active
+ship, commander, carrier, credits or trading state. Renames and depot snapshots
+use timestamps; older observations cannot overwrite newer construction totals.
+Duplicate primary/supplemental receipts stay idempotent. Missing folders produce
+a visible status warning. Historical entries remain explicitly marked in the
+selector; old colonisation ships are not renamed to unrelated finished stations.

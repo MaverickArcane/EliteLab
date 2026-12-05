@@ -34,7 +34,7 @@
         if(selected&&String(data.selected?.market_id)!==selected){poll();return;}
       }
       if(data.selection_missing){selected=null;poll();return;}
-      const options=data.projects.map(p=>`<option value="${p.market_id}" ${p.market_id===data.selected?.market_id?'selected':''}>${esc(p.name)} / ${esc(p.system||'Unknown system')} / ${esc(status(p.status))}</option>`).join('');
+      const options=data.projects.map(p=>`<option value="${p.market_id}" ${p.market_id===data.selected?.market_id?'selected':''}>${esc(p.name)} / ${esc(p.system||'Unknown system')} / ${p.snapshot_at&&Date.now()-Date.parse(p.snapshot_at)>30*86400000?'Historical / ':''}${esc(status(p.status))}</option>`).join('');
       if($('colony-project').dataset.options!==options){$('colony-project').innerHTML=options;$('colony-project').dataset.options=options;}
       $('colony-project').disabled=!data.projects.length;
       $('colony-empty').hidden=!!data.selected;$('colony-detail').hidden=!data.selected;

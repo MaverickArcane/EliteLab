@@ -3,6 +3,7 @@ import copy
 from datetime import datetime, timezone
 import hashlib
 import json
+from pathlib import Path
 import re
 import threading
 
@@ -31,6 +32,14 @@ class Colonies:
         self.scanning = False
         self.scan_error = None
         self.worker = None
+        sources = core.read_data('colonies-sources.json', default={}) or {}
+        self.extra_dirs = list(dict.fromkeys(str(Path(p).expanduser().resolve())
+                               for p in sources.get('directories', []) if isinstance(p,str) and p.strip()))
+        self.tails = {}
+        self.source_errors = []
+        self.stop = threading.Event()
+        if isinstance(getattr(core, 'shutdown_callbacks', None), list):
+            core.shutdown_callbacks.append(self.stop.set)
 
     def observe(self, ev, context, persist=False):
         event = ev.get('event')
@@ -110,6 +119,7 @@ class Colonies:
             projects[key] = record
             if persist:
                 self.save()
+            return True
 
     def save(self):
         self.core.write_data(self.saved, 'colonies.json')
@@ -157,9 +167,58 @@ class Colonies:
         with self.lock:
             if self.worker and self.worker.is_alive():
                 return
-            self.worker = threading.Thread(target=self.scan_archive, name='colonies-history', daemon=True)
+            self.worker = threading.Thread(target=self.follow_sources, name='colonies-history', daemon=True)
             self.worker.start()
             self.publish()
+
+    def poll_sources(self):
+        """Tail explicitly configured secondary folders without changing live ship state."""
+        changed, errors = False, []
+        for folder in self.extra_dirs:
+            directory = Path(folder)
+            if not directory.is_dir():
+                errors.append(folder)
+                continue
+            for path in sorted(directory.glob('Journal.*.log')):
+                try:
+                    stat = path.stat()
+                    tail = self.tails.setdefault(str(path), {'offset':0, 'context':{}, 'mtime':None})
+                    if stat.st_size < tail['offset'] or (stat.st_size == tail['offset'] and stat.st_mtime_ns != tail['mtime']):
+                        tail.update(offset=0, context={})
+                    if stat.st_size == tail['offset']:
+                        continue
+                    with path.open('rb') as stream:
+                        stream.seek(tail['offset'])
+                        data = stream.read(8*1024*1024)
+                    end = data.rfind(b'\n')
+                    if end < 0:
+                        continue
+                    for line in data[:end].split(b'\n'):
+                        if not any(word in line for word in (b'Commander', b'LoadGame', b'Fileheader', b'Colonisation', b'Docked', b'Location')):
+                            continue
+                        try:
+                            changed = bool(self.observe(json.loads(line), tail['context'])) or changed
+                        except (ValueError, TypeError, AttributeError):
+                            continue
+                    tail.update(offset=tail['offset']+end+1, mtime=stat.st_mtime_ns)
+                except OSError:
+                    errors.append(str(path))
+        with self.lock:
+            self.source_errors = errors
+            if changed:
+                self.save()
+            self.publish()
+
+    def follow_sources(self):
+        self.scan_archive()
+        while not self.stop.is_set():
+            try:
+                self.poll_sources()
+            except Exception:
+                self.core.log.exception('Colony supplemental journal update failed')
+            watcher = getattr(self.core, 'watcher', None)
+            if not self.extra_dirs or not watcher or not watcher.is_alive() or self.stop.wait(2):
+                return
 
     def view(self, q=None):
         q = q or {}
@@ -229,7 +288,8 @@ class Colonies:
             selected = details.get(str(requested)) if requested else details.get(str(summaries[0]['market_id'])) if summaries else None
             return {'owner':owner, 'cmdr':cmdr, 'current_owner':current_owner, 'profiles':profiles,
                     'observer_name':self.saved.get(owner,{}).get('cmdr'), 'projects':summaries[:500], 'selected':selected,
-                    'scanning':self.scanning, 'error':self.scan_error,
+                    'scanning':self.scanning, 'error':self.scan_error or ('A supplemental journal source is unavailable.' if self.source_errors else None),
+                    'supplemental_sources':len(self.extra_dirs),
                     'selection_missing':bool(requested and selected is None), 'cargo_at':cargo.get('timestamp')}
 
     def publish(self, *_):
