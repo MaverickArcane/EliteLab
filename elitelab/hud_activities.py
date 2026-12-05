@@ -220,6 +220,23 @@ def trade(s):
 
 
 @connected
+def loading(s):
+    manifest = s.get('manifest') or {}
+    if not manifest:
+        return empty('Loading desk', 'Set commodity targets in the Loading desk.')
+    rows = s.get('rows') or []
+    return Card(title=(s.get('carrier') or {}).get('name') or 'Loading desk',
+                context=' / '.join(words(r.get('name')) for r in rows[:4]),
+                status='TARGET REACHED' if s.get('target_reached') else words(manifest.get('mode')).upper(),
+                primary=n(s.get('remaining'), ' t'), primary_label='REMAINING ON MANIFEST',
+                secondary=' / '.join(words(r.get('name')) + ': ' + n(r.get('stock'), ' t') for r in rows[:3]),
+                metric=n(s.get('aboard'), ' t'), metric_label='ABOARD YOUR SHIP',
+                stats=(('COLLECTION TRIPS', n(s.get('runs_to_collect'))), ('COMMODITIES', n(len(rows)))),
+                note='Ship cargo is separate. Carrier withdrawals are not confirmed sales.',
+                visual=badge('MANIFEST', n(s.get('remaining'), ' t')))
+
+
+@connected
 def ptn(s):
     op, plan = s.get('operation') or {}, s.get('plan') or {}
     if not plan:
@@ -391,6 +408,7 @@ PROVIDERS = {
     'selling': ('/api/selling', 'plan', selling, 2),
     'hauling': ('/api/party', 'mode', hauling, 1),
     'trade': ('/api/trade', 'plan', trade, 2),
+    'loading': ('/api/carrier-loading', 'manifest', loading, 2),
     'ptn': ('/api/ptn', 'plan', ptn, 3),
     'carrier': ('/api/state', 'journal', carrier, 3),
     'materials': ('/api/materials', 'session', materials, 1),

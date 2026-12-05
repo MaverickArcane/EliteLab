@@ -135,6 +135,12 @@
     ]
   },
   {
+    "id": "loading",
+    "label": "Carrier loading desk",
+    "group": "Trade",
+    "cards": ["loading"]
+  },
+  {
     "id": "ptn",
     "label": "PTN operation",
     "group": "Trade",

@@ -12,6 +12,9 @@ JOURNAL = {'ship': 'Python', 'ship_name': 'Sample hauler', 'system': 'Sample A',
                       'commodities': [{}, {}], 'rares_in_stock': [{'stock': 12}]}}
 
 SAMPLES = {
+    'loading': {'manifest': {'mode':'load'}, 'carrier': {'name':'Sample Carrier'},
+                'remaining':1400,'aboard':128,'runs_to_collect':10,
+                'rows':[{'name':'Gold','stock':1200},{'name':'Palladium','stock':400}]},
     **{key: JOURNAL for key in ('overview', 'cargo', 'market', 'combat', 'feed')},
     'flight': {'status': 'plotted', 'next_system': 'Sample B', 'destination': 'Sample D', 'remaining_jumps': 3,
                'current_location': {'system': 'Sample A'}, 'remaining_distance_ly': 83.7, 'remaining_route': [{'star_class': 'K'}]},
