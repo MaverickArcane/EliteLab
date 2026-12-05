@@ -69,6 +69,12 @@ modules/history/web/card.js
 modules/journal/module.json
 modules/journal/module.py
 modules/journal/web/cards.js
+modules/loading/module.json
+modules/loading/module.py
+modules/loading/web/card.js
+modules/loading/web/desk.css
+modules/loading/web/desk.js
+modules/loading/web/index.html
 modules/loop/evidence.py
 modules/loop/loops.json
 modules/loop/module.json

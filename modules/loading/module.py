@@ -68,7 +68,41 @@ class Loading:
                             'system':j.get('system'), 'station':j.get('station'), 'docked':j.get('docked'), 'cargo_at':cargo.get('timestamp')},
                     'cmdr':j.get('cmdr'), 'journal_at':j.get('last_event_time'), 'game_running':j.get('game_running'),
                     'source':(trade.get('plan') or {}).get('source', ''),
-                    'feed':[{k:e.get(k) for k in ('ts','event','text')} for e in (j.get('feed') or [])[:4]]}
+                    'feed':[{k:e.get(k) for k in ('ts','event','text')} for e in (j.get('feed') or [])[:4]],
+                    'friends':self.friends(manifest,trade)}
+
+    def friends(self, manifest, trade):
+        party = self.core.store.get('party') or {}
+        active = party.get('mode') in ('leader','member')
+        targets = (manifest or {}).get('targets',{})
+        phase = 'loading' if (manifest or {}).get('mode')=='load' else 'unloading'
+        plan = trade.get('plan') or {}
+        operation = self.core.store.get('trade','operation') or {}
+        matching_job = (manifest and plan.get('commodity') in targets
+                        and plan.get('carrier_market_id')==trade.get('carrier_id')
+                        and plan.get('mode')==manifest.get('mode')
+                        and operation.get('stage') in (phase,'complete'))
+        rows = []
+        for member in (party.get('members') or [])[:128] if active else []:
+            if member.get('id')==party.get('local_id'):
+                continue
+            seen = member.get('last_seen')
+            try:
+                age=(datetime.now(timezone.utc)-datetime.fromisoformat(seen.replace('Z','+00:00'))).total_seconds()
+            except (ValueError,TypeError,AttributeError):
+                age=None
+            stale = bool(party.get('stale') or member.get('stale') or age is None or age>30 or age< -30)
+            goods = [{ 'key':i.get('key'),'name':i.get('name') or i.get('key'), 'count':quantity(i.get('count')) }
+                     for i in member.get('cargo',[]) if i.get('key') in targets]
+            report = operation.get('reports',{}).get(member.get('id'),{}) if matching_job else {}
+            credited = quantity(report.get(phase))
+            rows.append({'id':member.get('id'),'cmdr':member.get('cmdr'),'ship':member.get('ship'),
+                         'capacity':quantity(member.get('capacity')),'cargo_count':quantity(member.get('cargo_count')),
+                         'goods':goods,'system':member.get('system'),'station':member.get('station'),
+                         'activity':member.get('activity'),'docked':member.get('docked') if not stale else None,
+                         'stale':stale,'last_seen':seen,'cargo_at':member.get('cargo_at'),
+                         'credited':None if credited is None else {'commodity':plan['commodity'],'tonnes':credited,'phase':phase,'basis':'existing trade job'}})
+        return {'mode':party.get('mode') or 'idle','active':active,'rows':rows}
 
     def save(self, q):
         with self.lock:
@@ -113,6 +147,9 @@ def setup(core, module):
     for key in ('cmdr','carrier','cargo','cargo_capacity','ship_name','ship','system',
                 'station','docked','last_event_time','game_running','feed'):
         core.bus.on('state.journal.'+key,board.publish)
+    for key in ('mode','members','stale','local_id'):
+        core.bus.on('state.party.'+key,board.publish)
+    core.bus.on('state.trade.operation',board.publish)
     board.publish()
     core.http.route('/api/carrier-loading',board.view,tool='get_carrier_loading',module=module.name,
                     description='Multi-commodity load/unload stock targets, recorded carrier stock, separate ship cargo and remaining work. Unknown stock stays null; unloading means removal from carrier, not sale.')

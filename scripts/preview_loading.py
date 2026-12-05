@@ -69,7 +69,7 @@ def main():
         try:
             with urllib.request.urlopen(args.source.rstrip('/')+'/api/state',timeout=5) as r:state=json.load(r)
         except Exception as e:raise ValueError('The main EliteLab is unavailable. Retained values are not live.') from e
-        for ns in ('journal','trade'):
+        for ns in ('journal','trade','party'):
             core.store.delete_ns(ns)
             core.store.update(ns,state.get(ns,{}))
     refresh();board=Loading(core)

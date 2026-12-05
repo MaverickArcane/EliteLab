@@ -113,6 +113,34 @@ class LoadingTests(unittest.TestCase):
         self.assertEqual(self.core.store.get('loading','remaining'),8000)
         self.assertEqual(self.core.http.tools['save_carrier_loading'].schema()['input_schema']['properties']['targets']['type'],'object')
 
+    def test_friends_cargo_is_not_delivery_or_physical_stock(self):
+        from datetime import datetime, timezone
+        now=datetime.now(timezone.utc).isoformat()
+        self.core.store.update('party',{'mode':'leader','local_id':'me','members':[
+            {'id':'me','cmdr':'Self','last_seen':now},
+            {'id':'friend','cmdr':'Friend','last_seen':now,'cargo':[{'key':'gold','count':500},{'key':'silver','count':20}],
+             'work':{'loading':999},'capacity':720,'docked':True}]})
+        s=self.save();f=s['friends']['rows'][0]
+        self.assertEqual(len(s['friends']['rows']),1)
+        self.assertEqual(f['goods'],[{'key':'gold','name':'gold','count':500}])
+        self.assertFalse(f['stale']);self.assertIsNone(f['credited'])
+        self.assertEqual(s['remaining'],14065)
+        self.core.store.update('trade',{'plan':{'mode':'load','commodity':'gold','carrier_market_id':123},
+                                      'operation':{'stage':'loading','reports':{'friend':{'loading':400}}}})
+        self.assertEqual(self.board.view()['friends']['rows'][0]['credited']['tonnes'],400)
+        self.core.store.update('trade',{'plan':{'mode':'load','commodity':'gold','carrier_market_id':999}})
+        self.assertIsNone(self.board.view()['friends']['rows'][0]['credited'])
+
+    def test_stale_and_missing_party_reports(self):
+        self.save()
+        self.core.store.update('party',{'mode':'member','local_id':'me','members':[
+            {'id':'old','last_seen':'2020-01-01T00:00:00Z','docked':True},
+            {'id':'unknown','last_seen':None}]})
+        rows=self.board.view()['friends']['rows']
+        self.assertTrue(all(r['stale'] for r in rows));self.assertIsNone(rows[0]['docked'])
+        self.core.store.update('party',{'mode':'idle'})
+        self.assertEqual(self.board.view()['friends']['rows'],[])
+
     def test_hud_preserves_unknown_and_ship_separation(self):
         from elitelab.hud_activities import loading
         s=self.save();card=loading(s)

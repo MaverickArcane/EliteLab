@@ -1,7 +1,7 @@
 # Carrier loading desk
 
 The Loading desk is a simple manifest for moving several commodities into or
-out of a carrier. Open it from Carrier ops or `/modules/loading/index.html`.
+out of a carrier. Open the native Loading desk tab (`/?workspace=loading`), Carrier ops or `/modules/loading/index.html`.
 The same manifest has a compact Carrier loading desk HUD mode.
 It does not require a resale destination, prices, orders or a hauling party.
 
@@ -54,3 +54,14 @@ switches, offline recovery and desktop/mobile screenshots. On Windows set
 Chromium executable. Optional `ELITELAB_LIVE_PREVIEW` captures the running
 preview read-only; these screenshots contain personal game data and are not
 for public sharing.
+
+## Friends in this view
+
+The optional Friends section reads the existing opt-in Party feed. It shows
+manifest cargo, ship capacity, location and stale reports without adding cargo
+to physical stock. Acknowledged contributions are shown only when the existing
+single-commodity trade job matches the manifest commodity, carrier and mode.
+Open Party controls to host or join; the desk never joins or shares automatically.
+Issue #148 tracks the remaining shared multi-commodity manifest and delivery
+protocol. The current view does not claim per-commodity delivery totals for an
+entire multi-commodity crew operation.

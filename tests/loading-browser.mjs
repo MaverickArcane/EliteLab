@@ -38,8 +38,13 @@ try{
   await send('Page.navigate',{url:base+'/modules/loading/index.html'});
   await wait("document.querySelectorAll('.commodity').length===2");
   assert.equal(await ev("document.querySelector('#remaining').textContent"),'14,065');
+  assert.ok(await ev("document.querySelector('.filled').getBoundingClientRect().width>100"));
   assert.match(await ev("document.querySelector('#next-title').textContent"),/Deliver 1,040 t of gold/);
   await shot('loading-desktop',1440,1080);await shot('loading-mobile',390,844);
+  await update({party:{mode:'leader',local_id:'self',members:[{id:'friend',cmdr:'<img src=x onerror=alert(1)>',ship:'Type-9',capacity:790,last_seen:new Date().toISOString(),cargo:[{key:'gold',count:700}],system:'Sol',activity:'hauling'}]}});
+  await wait("document.querySelectorAll('.friend').length===1");
+  assert.equal(await ev("document.querySelectorAll('#friends-list img').length"),0);
+  assert.match(await ev("document.querySelector('#friends-list').textContent"),/700 t gold/);
   await click('#edit');
   await ev("document.querySelector('.target-input').value='19000';true");await sleep(2400);
   assert.equal(await ev("document.querySelector('.target-input').value"),'19000');
@@ -61,6 +66,22 @@ try{
   assert.match(await ev("document.querySelector('#error').textContent"),/last received/);
   await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   await wait("document.body.dataset.offline==='false'");
+  // Exercise the native card lifecycle and its isolated styles using the real module.
+  await update({journal:{cmdr:'Test pilot'}});
+  await ev(`document.body.innerHTML='<div id="embedded"></div>';window.Lab={card(def){window.loadingCard=def;def.mount(document.getElementById('embedded'));}};const script=document.createElement('script');script.src='/modules/loading/card.js';document.body.append(script);true`);
+  await wait("document.getElementById('embedded').shadowRoot?.querySelectorAll('.commodity').length===2");
+  await ev("document.getElementById('embedded').shadowRoot.getElementById('edit').click();true");
+  assert.equal(await ev("document.getElementById('embedded').shadowRoot.getElementById('editor').open"),true);
+  await ev("document.getElementById('embedded').shadowRoot.getElementById('editor').close();true");
+  await shot('loading-embedded',1440,1080);
+  await ev("loadingCard.unmount(document.getElementById('embedded'));true");
+  if(process.env.ELITELAB_INTEGRATED){
+    await send('Page.navigate',{url:process.env.ELITELAB_INTEGRATED});
+    await wait("document.querySelector('#card-loading .body')?.shadowRoot?.querySelectorAll('.commodity').length===2");
+    assert.ok(await ev("document.querySelector('#card-loading .body').shadowRoot.querySelector('.filled').getBoundingClientRect().width>100"));
+    await shot('loading-integrated',1440,1080);
+    await shot('loading-integrated-mobile',390,844);
+  }
   if(process.env.ELITELAB_LIVE_PREVIEW){
     await send('Page.navigate',{url:process.env.ELITELAB_LIVE_PREVIEW});await wait("document.querySelectorAll('.commodity').length===2");
     await shot('loading-live-desktop',1440,1080);await shot('loading-live-mobile',390,844);

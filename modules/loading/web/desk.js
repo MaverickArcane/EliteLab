@@ -1,8 +1,10 @@
-const $=id=>document.getElementById(id);
+export function mountDesk(root=document){
+const $=id=>root.getElementById(id);
+const surface=root.host||document.body;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'--':Number(n).toLocaleString();
 const time=s=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'--';
-let board,editing,timer,request=0;
+let board,editing,timer,request=0,disposed=false;
 function nextMove(b){
   if(!b.ready)return ['Carrier not identified','Open your carrier management screen in game to refresh its identity.'];
   if(b.game_running===false)return ['Session ended','Your manifest is saved. Load into the game to continue this operation.'];
@@ -22,7 +24,7 @@ function nextMove(b){
 }
 function render(b){
   board=b;
-  if(b.dashboard_url&&/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(b.dashboard_url))document.querySelectorAll('a[href="/"]').forEach(a=>a.href=b.dashboard_url);
+  if(b.dashboard_url&&/^http:\/\/(127\.0\.0\.1|localhost):\d+\/?$/.test(b.dashboard_url))root.querySelectorAll('a[href="/"]').forEach(a=>a.href=b.dashboard_url);
   const loading=b.manifest?.mode!=='unload';
   $('identity').textContent=`${b.carrier?.callsign||'FLEET CARRIER'} / ${b.cmdr||'COMMANDER UNKNOWN'}`;
   $('carrier-name').textContent=b.carrier?.name||'Your next full hold.';
@@ -40,12 +42,16 @@ function render(b){
     const pct=r.progress==null?0:Math.max(0,Math.min(1,r.progress))*100;
     const transit=loading&&r.target&&r.stock!=null?Math.max(0,Math.min(100-pct,(r.aboard||0)/r.target*100)):0;
     const symbol={gold:'Au',palladium:'Pd',silver:'Ag',platinum:'Pt',tritium:'T'}[r.key]||String(i+1).padStart(2,'0');
-    return `<article class="commodity" data-commodity="${esc(r.key)}"><div class="commodity-head"><div class="commodity-title"><span class="symbol">${symbol}</span><h3>${esc(r.name)}</h3></div><span class="badge">${r.remaining===0?'TARGET REACHED':r.stock==null?'STOCK UNKNOWN':loading?'LOADING':'UNLOADING'}</span></div><div class="commodity-value"><strong>${fmt(r.stock)}</strong><span>/ ${fmt(r.target)} t ${loading?'target':'to leave'}</span></div><div class="bar" role="progressbar" aria-label="${esc(r.name)} ${loading?'loaded':'removed from carrier'}" aria-valuemin="0" aria-valuemax="100" ${r.progress==null?'aria-valuetext="Stock unknown"':`aria-valuenow="${Math.round(pct)}"`}><div class="filled" style="width:${pct}%"></div><div class="transit" style="width:${transit}%"></div></div><div class="commodity-details"><span><b>${fmt(r.remaining)} t</b> ${loading?'still to load':'still to remove'}</span><span><b>${fmt(r.aboard)} t</b> aboard ship${transit?' / hatched':''}</span></div><div class="commodity-age">STOCK OBSERVED ${time(r.at)} &middot; ${esc(r.source||'No stock evidence')}</div></article>`;
+    return `<article class="commodity" data-commodity="${esc(r.key)}"><div class="commodity-head"><div class="commodity-title"><span class="symbol">${symbol}</span><h3>${esc(r.name)}</h3></div><span class="badge">${r.remaining===0?'TARGET REACHED':r.stock==null?'STOCK UNKNOWN':loading?'LOADING':'UNLOADING'}</span></div><div class="commodity-value"><strong>${fmt(r.stock)}</strong><span>/ ${fmt(r.target)} t ${loading?'target':'to leave'}</span></div><div class="bar" role="progressbar" aria-label="${esc(r.name)} ${loading?'loaded':'removed from carrier'}" aria-valuemin="0" aria-valuemax="100" ${r.progress==null?'aria-valuetext="Stock unknown"':`aria-valuenow="${Math.round(pct)}"`}><div class="filled" data-width="${pct}"></div><div class="transit" data-width="${transit}"></div></div><div class="commodity-details"><span><b>${fmt(r.remaining)} t</b> ${loading?'still to load':'still to remove'}</span><span><b>${fmt(r.aboard)} t</b> aboard ship${transit?' / hatched':''}</span></div><div class="commodity-age">STOCK OBSERVED ${time(r.at)} &middot; ${esc(r.source||'No stock evidence')}</div></article>`;
   }).join(''):'<div class="empty">A simple plan for your next full hold.<br>Choose Edit manifest to get started.</div>';
+  $('goods').querySelectorAll('[data-width]').forEach(el=>{el.style.width=el.dataset.width+'%';});
   const next=nextMove(b);$('next-title').textContent=next[0];$('next-copy').textContent=next[1];
   $('ship-location').textContent=b.ship?.station||b.ship?.system||'Unknown';
   $('route-carrier').textContent=[b.carrier?.name,b.carrier?.callsign].filter(Boolean).join(' / ')||'Unknown';
   $('activity').innerHTML=(b.feed||[]).map(e=>`<li><time>${time(e.ts)}</time><span>${esc(e.text||e.event)}</span></li>`).join('')||'<li>No recent journal activity.</li>';
+  const friends=b.friends?.rows||[];
+  $('friends-status').textContent=b.friends?.active?`${friends.filter(f=>!f.stale).length} reporting`:'Solo';
+  $('friends-list').innerHTML=friends.length?friends.map(f=>`<article class="friend ${f.stale?'stale':''}"><div><strong>${esc(f.cmdr||'Commander')}</strong><small>${esc(f.ship||'Ship unknown')} / ${fmt(f.capacity)} t hold</small></div><div>${f.goods.map(g=>`${fmt(g.count)} t ${esc(g.name)}`).join(' / ')||'No manifest cargo reported'}<small>${f.credited?`${fmt(f.credited.tonnes)} t ${esc(f.credited.commodity)} credited to current trade job`:'No acknowledged delivery for this job'}</small></div><div>${esc(f.station||f.system||'Location unknown')}<small>${f.stale?'Stale / last seen '+time(f.last_seen):esc(f.activity||'Connected')}</small></div></article>`).join(''):'<div class="empty">Invite friends or join a crew using Party controls to see their live cargo and location here.</div>';
   const at=b.journal_at&&Date.parse(b.journal_at),age=at?Math.max(0,Math.floor((Date.now()-at)/1000)):null;
   $('journal-age').textContent=`Last game event ${time(b.journal_at)}${age!=null?` / ${age<60?age+'s':Math.floor(age/60)+'m'} ago`:''}${b.game_running===false?' / game session ended':''}`;
 }
@@ -54,11 +60,12 @@ async function poll(){
   try{
     const response=await fetch('/api/carrier-loading',{cache:'no-store',signal:AbortSignal.timeout(7000)});
     if(!response.ok)throw Error(response.status===401?'Sign in through the main dashboard, then return here.':`EliteLab returned ${response.status}.`);
-    const b=await response.json();if(seq!==request)return;
-    render(b);document.body.dataset.offline='false';$('connection').textContent='Connected';$('error').hidden=true;
+    const b=await response.json();if(seq!==request||disposed)return;
+    render(b);surface.dataset.offline='false';$('connection').textContent='Connected';$('error').hidden=true;
   }catch(e){
-    document.body.dataset.offline='true';$('connection').textContent='Disconnected';$('error').textContent=`Connection interrupted. Showing the last received numbers. ${e.message}`;$('error').hidden=false;
-  }finally{timer=setTimeout(poll,2000);}
+    if(disposed)return;
+    surface.dataset.offline='true';$('connection').textContent='Disconnected';$('error').textContent=`Connection interrupted. Showing the last received numbers. ${e.message}`;$('error').hidden=false;
+  }finally{if(!disposed)timer=setTimeout(poll,2000);}
 }
 function row(name='',target=0){
   const div=document.createElement('div');div.className='edit-row';
@@ -82,6 +89,11 @@ $('manifest-form').onsubmit=async event=>{
     ++request;render(value);$('editor').close();
   }catch(e){$('form-error').textContent=e.message+' Refresh the manifest before retrying if the save outcome is uncertain.';}finally{button.disabled=false;}
 };
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen();}catch(_){$('fullscreen').textContent='Use browser full screen';}};
-window.addEventListener('pagehide',()=>{clearTimeout(timer);++request;});
-window.addEventListener('pageshow',event=>{if(event.persisted){clearTimeout(timer);poll();}});poll();
+$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await (root.host||document.documentElement).requestFullscreen();}catch(_){$('fullscreen').textContent='Use browser full screen';}};
+const hide=()=>{clearTimeout(timer);++request;};
+const show=event=>{if(event.persisted&&!disposed){clearTimeout(timer);poll();}};
+window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);poll();
+return ()=>{disposed=true;hide();window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',show);};
+
+}
+if(document.getElementById("manifest-form"))mountDesk();

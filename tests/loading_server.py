@@ -13,7 +13,7 @@ with tempfile.TemporaryDirectory() as directory:
     board=Loading(core)
     board.save({'owner':board.view()['owner'],'revision':0,'mode':'load','targets':{'gold':20000,'palladium':5000}})
     def update(q):
-        for ns in ('journal','trade'):
+        for ns in ('journal','trade','party'):
             if ns in q:core.store.update(ns,q[ns])
         return board.view()
     core.http.route('/test/state',update,method='POST')
