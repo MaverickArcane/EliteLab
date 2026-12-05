@@ -1,0 +1,22 @@
+{
+  "name": "loading",
+  "version": "1.0.0",
+  "description": "A simple multi-commodity carrier loading and unloading manifest.",
+  "requires": [
+    "journal",
+    "trade"
+  ],
+  "provides": [
+    "loading"
+  ],
+  "order": 30,
+  "cards": [
+    {
+      "id": "loading",
+      "title": "Loading desk",
+      "span": 12,
+      "script": "card.js",
+      "order": 44
+    }
+  ]
+}

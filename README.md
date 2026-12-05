@@ -1,5 +1,9 @@
 # EliteLab
 
+The [Loading desk](docs/CARRIER-LOADING.md) provides a focused carrier view for
+multi-commodity loading and unloading: stock targets, ship cargo, remaining
+tonnage and the next load. Open it from Carrier ops.
+
 Next-release navigation: [workspaces and layouts](docs/WORKSPACES.md),
 [sell the cargo aboard](docs/CARGO-SELLING.md), [group mining and carrier loading](docs/GROUP-MINING.md),
 and [PTN desk](docs/PTN-TRADING.md). Trading now starts with nearby cargo buyers;

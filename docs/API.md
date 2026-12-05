@@ -1,5 +1,13 @@
 # API / AI tools
 
+The [carrier loading desk](CARRIER-LOADING.md) adds `get_carrier_loading`
+(GET `/api/carrier-loading`) and `save_carrier_loading` (POST on the same path).
+Save requires the current `owner` and manifest `revision` (0 before the first
+save), `mode` (`load` or `unload`) and `targets` mapping commodities to desired
+stock remaining aboard. It is a separate local manifest; it never changes
+stock, game orders, prices or shared crew operations. Ship cargo and unknown
+carrier stock remain distinct. Unloading progress is not proof of sale.
+
 Rhino surface mining adds `get_rhino_status` (GET `/api/rhino`),
 `get_rhino_guide` (GET `/api/rhino/guide?topic=overview`), and
 `save_rhino_site`, `select_rhino_site`, `remove_rhino_site` (POST
