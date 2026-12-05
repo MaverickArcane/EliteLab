@@ -219,5 +219,13 @@
     "cards": [
       "missions"
     ]
+  },
+  {
+    "id": "colonies",
+    "label": "Colony construction",
+    "group": "Trade",
+    "cards": [
+      "colonies"
+    ]
   }
 ]

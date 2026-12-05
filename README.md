@@ -671,3 +671,5 @@ MIT. See LICENSE.
 Use **Materials / Recipes** to plan synthesis, FSD injections and engineering with
 one saved wishlist and shared stock totals. [Workflow and MCP tools](docs/MATERIAL-PLAN.md).
 Dashboard workspaces group related panels; **Custom layout** preserves existing layouts.
+
+Colony construction: see [Colony projects](docs/COLONIES.md) for live depot requirements and local deliveries.

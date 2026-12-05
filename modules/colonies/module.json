@@ -1,0 +1,6 @@
+{
+  "name":"colonies", "version":"1.0.0",
+  "description":"Construction depot requirements and live local deliveries.",
+  "requires":["journal"], "provides":["colonies"], "order":31,
+  "cards":[{"id":"colonies","title":"Colony projects","span":12,"script":"card.js","order":45}]
+}
