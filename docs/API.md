@@ -994,3 +994,7 @@ and shortfalls stay live. Turning it on resumes current ship comparison.
 Existing wishlist routes now include synthesis and legacy targets
 with ordered stock allocation. `get_material_inventory` also returns atomic
 `inventory_known` and `observed_at` evidence. See [MATERIAL-PLAN.md](MATERIAL-PLAN.md).
+
+## Colony construction
+
+`GET /api/colonies` (`get_colony_projects`) returns separately scoped local journal profiles, project summaries and one depot requirements table. Optional `observer` selects a project source and `market_id` selects a depot. Cargo always belongs to the current commander; the selected source and current hauler reconcile observations of the same depot. Values distinguish depot-confirmed totals, subsequent local receipts, ship cargo, remaining needs and quantities still to collect. Observation timestamps are not a live remote feed. See [Colony projects](COLONIES.md).

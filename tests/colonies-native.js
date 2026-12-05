@@ -1,0 +1,1 @@
+window.Lab={util:{esc:s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),fmt:n=>Number(n).toLocaleString()},card(def){window.colonyCard=def;def.mount(document.getElementById('colony-test'));}};

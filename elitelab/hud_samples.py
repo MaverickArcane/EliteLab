@@ -12,6 +12,7 @@ JOURNAL = {'ship': 'Python', 'ship_name': 'Sample hauler', 'system': 'Sample A',
                       'commodities': [{}, {}], 'rares_in_stock': [{'stock': 12}]}}
 
 SAMPLES = {
+    'colonies': {'projects':[{'market_id':123}], 'selected':{'name':'Sample Depot','system':'Sol','status':'active','remaining':1200,'aboard_useful':128,'snapshot_at':NOW}},
     **{key: JOURNAL for key in ('overview', 'cargo', 'market', 'combat', 'feed')},
     'flight': {'status': 'plotted', 'next_system': 'Sample B', 'destination': 'Sample D', 'remaining_jumps': 3,
                'current_location': {'system': 'Sample A'}, 'remaining_distance_ly': 83.7, 'remaining_route': [{'star_class': 'K'}]},

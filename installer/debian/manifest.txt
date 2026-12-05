@@ -51,6 +51,10 @@ modules/build/web/card.js
 modules/carrier/module.json
 modules/carrier/module.py
 modules/carrier/web/card.js
+modules/colonies/module.json
+modules/colonies/module.py
+modules/colonies/web/card.js
+modules/colonies/web/style.css
 modules/combat/module.json
 modules/combat/module.py
 modules/combat/web/card.js

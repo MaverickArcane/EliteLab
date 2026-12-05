@@ -1,0 +1,5 @@
+{"timestamp":"2026-11-01T10:00:00Z","event":"Fileheader"}
+{"timestamp":"2026-11-01T10:00:01Z","event":"Commander","FID":"FTEST1","Name":"Test Builder"}
+{"timestamp":"2026-11-01T10:00:02Z","event":"Docked","MarketID":123,"StationName":"Planetary Construction Site: Test Outpost","StarSystem":"Test System"}
+{"timestamp":"2026-11-01T10:00:03Z","event":"ColonisationConstructionDepot","MarketID":123,"ConstructionProgress":0.2,"ConstructionComplete":false,"ConstructionFailed":false,"ResourcesRequired":[{"Name":"$steel_name;","Name_Localised":"Steel","RequiredAmount":1000,"ProvidedAmount":200},{"Name":"$CeramicComposites_name;","Name_Localised":"Ceramic Composites","RequiredAmount":500,"ProvidedAmount":0}]}
+{"timestamp":"2026-11-01T10:00:04Z","event":"ColonisationContribution","MarketID":123,"Contributions":[{"Name":"$Steel_name;","Amount":100}]}

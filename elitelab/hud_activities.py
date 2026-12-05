@@ -378,7 +378,20 @@ def targets(s):
 
 
 # Endpoint choices deliberately exclude discovery, search, join, posting and planning operations.
+@connected
+def colonies(s):
+    p = s.get('selected') or {}
+    if not p:
+        return empty('Colony projects', 'Visit a construction depot to record its requirements.')
+    return Card(title=p.get('name') or 'Construction depot', context=p.get('system') or '',
+                status=words(p.get('status')).upper(), primary=n(p.get('remaining'), ' t'), primary_label='STILL NEEDED',
+                metric=n(p.get('aboard_useful'), ' t'), metric_label='ABOARD / USEFUL',
+                secondary='Depot observed: ' + str(p.get('snapshot_at') or 'unknown'),
+                note='Depot snapshot plus later local deliveries. Ship cargo is not delivered.', visual=badge('BUILD'))
+
+
 PROVIDERS = {
+    'colonies': ('/api/colonies', 'projects', colonies, 2),
     'overview': ('/api/journal', 'status', overview, 1),
     'flight': ('/api/flight/navigation?limit=1', 'status', flight, 1),
     'cargo': ('/api/journal', 'cargo', cargo, 1),
