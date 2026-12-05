@@ -17,4 +17,6 @@ with tempfile.TemporaryDirectory() as directory:
             if ns in q:core.store.update(ns,q[ns])
         return board.view()
     core.http.route('/test/state',update,method='POST')
+    core.http.mount('/test-shell',str(Path(__file__).resolve().parents[1]/'web'))
+    core.http.mount('/test-files',str(Path(__file__).resolve().parent))
     serve(core,board,lambda:None,0)

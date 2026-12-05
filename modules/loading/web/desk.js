@@ -1,6 +1,6 @@
 export function mountDesk(root=document){
-const $=id=>root.getElementById(id);
-const surface=root.host||document.body;
+const $=id=>root.querySelector('#'+id);
+const surface=root===document?document.body:root;
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmt=n=>n==null?'--':Number(n).toLocaleString();
 const time=s=>s&&Number.isFinite(Date.parse(s))?new Date(s).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'--';
@@ -89,7 +89,7 @@ $('manifest-form').onsubmit=async event=>{
     ++request;render(value);$('editor').close();
   }catch(e){$('form-error').textContent=e.message+' Refresh the manifest before retrying if the save outcome is uncertain.';}finally{button.disabled=false;}
 };
-$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await (root.host||document.documentElement).requestFullscreen();}catch(_){$('fullscreen').textContent='Use browser full screen';}};
+if($('fullscreen'))$('fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await (root.host||document.documentElement).requestFullscreen();}catch(_){$('fullscreen').textContent='Use browser full screen';}};
 const hide=()=>{clearTimeout(timer);++request;};
 const show=event=>{if(event.persisted&&!disposed){clearTimeout(timer);poll();}};
 window.addEventListener('pagehide',hide);window.addEventListener('pageshow',show);poll();

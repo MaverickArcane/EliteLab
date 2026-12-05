@@ -75,6 +75,7 @@ modules/loading/web/card.js
 modules/loading/web/desk.css
 modules/loading/web/desk.js
 modules/loading/web/index.html
+modules/loading/web/native.css
 modules/loop/evidence.py
 modules/loop/loops.json
 modules/loop/module.json

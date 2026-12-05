@@ -66,20 +66,40 @@ try{
   assert.match(await ev("document.querySelector('#error').textContent"),/last received/);
   await send('Network.emulateNetworkConditions',{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
   await wait("document.body.dataset.offline==='false'");
-  // Exercise the native card lifecycle and its isolated styles using the real module.
-  await update({journal:{cmdr:'Test pilot'}});
-  await ev(`document.body.innerHTML='<div id="embedded"></div>';window.Lab={card(def){window.loadingCard=def;def.mount(document.getElementById('embedded'));}};const script=document.createElement('script');script.src='/modules/loading/card.js';document.body.append(script);true`);
-  await wait("document.getElementById('embedded').shadowRoot?.querySelectorAll('.commodity').length===2");
-  await ev("document.getElementById('embedded').shadowRoot.getElementById('edit').click();true");
-  assert.equal(await ev("document.getElementById('embedded').shadowRoot.getElementById('editor').open"),true);
-  await ev("document.getElementById('embedded').shadowRoot.getElementById('editor').close();true");
-  await shot('loading-embedded',1440,1080);
+  // The native module is ordinary dashboard DOM, with one shell and no inner page.
+  await update({journal:{cmdr:'Test pilot'},trade:{inventory:{gold:{name:'Gold',stock:10151},palladium:{name:'Palladium',stock:784}}}});
+  const current=await(await fetch(base+'/api/carrier-loading')).json();
+  const saved=await fetch(base+'/api/carrier-loading',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({owner:current.owner,revision:current.manifest.revision,mode:'load',targets:{gold:20000,palladium:5000}})});
+  assert.ok(saved.ok);
+  await send('Page.navigate',{url:base+'/test-files/loading-native.html'});
+  await wait("document.querySelectorAll('#embedded .commodity').length===2");
+  assert.equal(await ev("document.getElementById('embedded').shadowRoot"),null);
+  assert.equal(await ev("document.querySelectorAll('#embedded main,#embedded header,#embedded iframe').length"),0);
+  assert.equal(await ev("getComputedStyle(document.querySelector('#card-loading>h2')).display"),'none');
+  assert.equal(await ev("getComputedStyle(document.querySelector('#card-loading')).borderTopWidth"),'0px');
+  await click('#edit');
+  assert.equal(await ev("document.querySelector('#editor').open"),true);
+  await ev("document.querySelector('.target-input').value='19500';true");await sleep(2400);
+  assert.equal(await ev("document.querySelector('.target-input').value"),'19500');
+  await shot('loading-native-editor',1440,1080);
+  await click('button[type=submit]');await wait("!document.querySelector('#editor').open");
+  await wait("document.querySelector('#remaining').textContent==='13,565'");
+  await shot('loading-native',1440,1080);await shot('loading-native-mobile',390,844);
   await ev("loadingCard.unmount(document.getElementById('embedded'));true");
   if(process.env.ELITELAB_INTEGRATED){
+    await send('Emulation.setDeviceMetricsOverride',{width:1440,height:1080,deviceScaleFactor:1,mobile:false});
     await send('Page.navigate',{url:process.env.ELITELAB_INTEGRATED});
-    await wait("document.querySelector('#card-loading .body')?.shadowRoot?.querySelectorAll('.commodity').length===2");
-    assert.ok(await ev("document.querySelector('#card-loading .body').shadowRoot.querySelector('.filled').getBoundingClientRect().width>100"));
+    await wait("document.querySelectorAll('#card-loading .body .commodity').length===2");
+    assert.ok(await ev("document.querySelector('#card-loading .filled').getBoundingClientRect().width>100"));
+    assert.equal(await ev("getComputedStyle(document.querySelector('#card-loading>h2')).display"),'none');
+    assert.equal(await ev("document.querySelectorAll('#card-loading header,#card-loading main,#card-loading iframe').length"),0);
+    assert.ok(await ev("document.querySelector('#card-loading').getBoundingClientRect().top<180"),'Desk starts directly below navigation');
+    assert.ok(await ev("document.querySelector('#card-loading .friends').getBoundingClientRect().bottom<1000"),'Friends visible in desktop viewport');
     await shot('loading-integrated',1440,1080);
+    await click('#edit');assert.equal(await ev("document.querySelector('#card-loading #editor').open"),true);await click('#close-editor');
+    await click('[data-workspace=overview]');await wait("document.body.dataset.activeWorkspace==='overview'");
+    assert.notEqual(await ev("getComputedStyle(document.getElementById('workspace-heading')).display"),'none');
+    await click('[data-workspace=loading]');await wait("document.body.dataset.activeWorkspace==='loading'");
     await shot('loading-integrated-mobile',390,844);
   }
   if(process.env.ELITELAB_LIVE_PREVIEW){

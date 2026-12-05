@@ -2,7 +2,10 @@
 
 The Loading desk is a simple manifest for moving several commodities into or
 out of a carrier. Open the native Loading desk tab (`/?workspace=loading`), Carrier ops or `/modules/loading/index.html`.
-The same manifest has a compact Carrier loading desk HUD mode.
+The native tab uses the dashboard theme and puts the manifest directly beneath
+the main navigation. It has no nested page, duplicate toolbar or inner scroll
+container. Recent activity expands on demand. The standalone view remains
+available separately. The same manifest has a compact Carrier loading desk HUD mode.
 It does not require a resale destination, prices, orders or a hauling party.
 
 Add commodities and their desired final carrier stock. A load target of 20,000

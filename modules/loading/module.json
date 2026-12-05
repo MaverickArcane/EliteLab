@@ -16,7 +16,8 @@
       "title": "Loading desk",
       "span": 12,
       "script": "card.js",
-      "order": 44
+      "order": 44,
+      "script_type": "module"
     }
   ]
 }

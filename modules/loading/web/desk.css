@@ -1,6 +1,6 @@
-:root,:host{color-scheme:dark;--bg:#101412;--panel:#191e1b;--line:#303a32;--text:#eef2e9;--muted:#9ca99b;--gold:#edc76a;--green:#b9d2b0;--mono:Consolas,'Courier New',monospace}
+:root{color-scheme:dark;--bg:#101412;--panel:#191e1b;--line:#303a32;--text:#eef2e9;--muted:#9ca99b;--gold:#edc76a;--green:#b9d2b0;--mono:Consolas,'Courier New',monospace}
 *{box-sizing:border-box}
-body,:host{margin:0;background:var(--bg);color:var(--text);font-family:Segoe UI,Arial,sans-serif;font-size:15px}
+body{margin:0;background:var(--bg);color:var(--text);font-family:Segoe UI,Arial,sans-serif;font-size:15px}
 button,input,select{font:inherit}
 button,a,input,select{touch-action:manipulation}
 button,a{transition:background .15s,color .15s}
@@ -141,15 +141,9 @@ dialog{padding:20px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}
 }
 
-:host{display:block;border-radius:8px;overflow:hidden}
-:host header{padding:12px 24px;justify-content:flex-end}
-:host .brand{display:none}
-:host main{padding:24px}
-:host h1{font-size:34px}
-:host([data-offline="true"]) #connection{color:#eaa58c}
 .friends{margin-top:28px;border-top:1px solid var(--line);padding-top:20px}
 #friends-status{font-size:12px;font-weight:400;color:var(--muted);margin-left:12px}
 .friend{display:grid;grid-template-columns:1fr 1.4fr 1fr;gap:20px;padding:16px 0;border-bottom:1px solid var(--line)}
 .friend.stale{opacity:.6}
 .friend small{display:block;color:var(--muted);margin-top:6px;line-height:1.5}
-@media(max-width:600px){.friend{grid-template-columns:1fr;gap:8px}:host main{padding:16px}:host h1{font-size:28px}}
+@media(max-width:600px){.friend{grid-template-columns:1fr;gap:8px}}
